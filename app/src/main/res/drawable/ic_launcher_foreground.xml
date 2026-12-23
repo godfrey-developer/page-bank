@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle back card representing stacked saved pages -->
+    <path
+        android:fillColor="#88FFFFFF"
+        android:pathData="M34,27c0,-3.3 2.7,-6 6,-6h32c3.3,0 6,2.7 6,6v46l-22,-11l-22,11z" />
+    <!-- Primary folded bookmark card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,34c0,-3.3 2.7,-6 6,-6h32c3.3,0 6,2.7 6,6v47l-22,-12l-22,12z" />
+    <!-- Vivid coral play/spark ribbon inside bookmark -->
+    <path
+        android:fillColor="#FF5A5F"
+        android:pathData="M45,42l14,8.5l-14,8.5z" />
+</vector>

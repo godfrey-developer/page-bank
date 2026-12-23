@@ -1,0 +1,79 @@
+package com.pagebank.app
+
+import com.pagebank.app.data.model.BookmarkEntity
+import com.pagebank.app.data.model.DefaultCollections
+import com.pagebank.app.data.model.LinkPlatform
+import com.pagebank.app.data.util.ShareHelper
+import com.pagebank.app.data.util.UrlExtractor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UrlExtractorAndShareTest {
+
+    @Test
+    fun extractsUrlFromMessyShareText() {
+        val tiktokShare = "Look at this cool recipe! https://vm.tiktok.com/ZM6abc123/."
+        assertEquals("https://vm.tiktok.com/ZM6abc123/", UrlExtractor.extractUrl(tiktokShare))
+
+        val igShare = "Watch this reel: https://www.instagram.com/reel/C8xYz123/?igsh=abc)"
+        assertEquals("https://www.instagram.com/reel/C8xYz123/?igsh=abc", UrlExtractor.extractUrl(igShare))
+    }
+
+    @Test
+    fun detectsPlatformsAndContentTypes() {
+        assertEquals(LinkPlatform.YOUTUBE, UrlExtractor.detectPlatform("https://youtu.be/dQw4w9WgXcQ"))
+        assertEquals("Short", UrlExtractor.detectContentType("https://www.youtube.com/shorts/abc123def"))
+        assertEquals(LinkPlatform.TIKTOK, UrlExtractor.detectPlatform("https://www.tiktok.com/@chef/video/123456"))
+        assertEquals("Video", UrlExtractor.detectContentType("https://www.tiktok.com/@chef/video/123456"))
+        assertEquals(LinkPlatform.INSTAGRAM, UrlExtractor.detectPlatform("https://www.instagram.com/reel/XYZ/"))
+        assertEquals("Reel", UrlExtractor.detectContentType("https://www.instagram.com/reel/XYZ/"))
+        assertEquals("Post", UrlExtractor.detectContentType("https://www.instagram.com/p/ABC/"))
+        assertEquals(LinkPlatform.WEB, UrlExtractor.detectPlatform("https://developer.android.com/compose"))
+    }
+
+    @Test
+    fun extractsYouTubeVideoIdAcrossFormats() {
+        assertEquals("dQw4w9WgXcQ", UrlExtractor.extractYouTubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=12s"))
+        assertEquals("dQw4w9WgXcQ", UrlExtractor.extractYouTubeVideoId("https://youtu.be/dQw4w9WgXcQ?si=track123"))
+        assertEquals("abc123def45", UrlExtractor.extractYouTubeVideoId("https://www.youtube.com/shorts/abc123def45"))
+        assertNull(UrlExtractor.extractYouTubeVideoId("https://example.com/article"))
+    }
+
+    @Test
+    fun canonicalKeyStripsTrackingParams() {
+        val a = UrlExtractor.canonicalKey("https://www.instagram.com/reel/C8xYz123/?igsh=AAA&utm_source=ig")
+        val b = UrlExtractor.canonicalKey("https://instagram.com/reel/C8xYz123/")
+        assertEquals(a, b)
+    }
+
+    @Test
+    fun normalizeInputAddsHttpsWhenMissing() {
+        assertEquals("https://youtube.com/watch?v=abc12345", UrlExtractor.normalizeInputUrl("youtube.com/watch?v=abc12345"))
+        assertNull(UrlExtractor.normalizeInputUrl("not a link"))
+    }
+
+    @Test
+    fun shareHelperFormatsMessageAndDeepLink() {
+        val bookmark = BookmarkEntity(
+            id = 1,
+            url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            normalizedUrl = "youtube.com/watch?v=dQw4w9WgXcQ",
+            title = "Great Tutorial",
+            author = "Creator",
+            platform = LinkPlatform.YOUTUBE.name,
+            collection = DefaultCollections.TECH,
+            note = "Watch at 4:20"
+        )
+        val msg = ShareHelper.formatBookmarkMessage(bookmark, includeNote = true)
+        assertTrue(msg.contains("Great Tutorial"))
+        assertTrue(msg.contains("Watch at 4:20"))
+        assertTrue(msg.contains("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertTrue(msg.contains("Shared from Page Bank"))
+
+        val deepLink = ShareHelper.buildPageBankDeepLink(bookmark)
+        assertTrue(deepLink.startsWith("pagebank://save?url="))
+        assertTrue(deepLink.contains("collection=Tech"))
+    }
+}
