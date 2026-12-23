@@ -2,6 +2,13 @@
 
 **Page Bank** is a native Android bookmarking app (Kotlin + Jetpack Compose + Material 3 + Room) built for saving links from **YouTube**, **TikTok**, **Instagram**, and the web with rich previews and effortless sharing to other users.
 
+## Download & Install (Android 8.0+)
+
+- **Direct APK Download**: [PageBank-v1.0.0-debug.apk (17 MB)](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.0.0-debug.apk)
+- **GitHub Download Page**: [View `apk` branch](https://github.com/godfrey-developer/page-bank/tree/apk)
+
+Tap the link on your Android phone, open the downloaded APK, and allow *Install unknown apps* if prompted.
+
 ## Features
 
 - **Share-Sheet Capture**: Tap **Share → Page Bank** directly from YouTube, TikTok, Instagram, or any browser (`ACTION_SEND`). Automatically extracts URLs even from messy share captions.
