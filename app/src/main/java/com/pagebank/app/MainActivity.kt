@@ -2,32 +2,160 @@ package com.pagebank.app
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
 import com.pagebank.app.data.model.DefaultCollections
+import com.pagebank.app.data.security.SecurityManager
+import com.pagebank.app.data.security.SecuritySettings
 import com.pagebank.app.data.util.UrlExtractor
 import com.pagebank.app.ui.MainViewModel
 import com.pagebank.app.ui.PageBankScreen
 import com.pagebank.app.ui.PendingIncomingLink
+import com.pagebank.app.ui.components.PageBankSplashScreen
+import com.pagebank.app.ui.components.VaultLockScreen
 import com.pagebank.app.ui.theme.PageBankTheme
 
-class MainActivity : ComponentActivity() {
+private enum class AppGateState {
+    SPLASH,
+    LOCKED,
+    READY
+}
+
+class MainActivity : FragmentActivity() {
 
     private val viewModel: MainViewModel by viewModels {
         MainViewModel.Factory((application as PageBankApp).repository)
     }
 
+    private lateinit var securityManager: SecurityManager
+    private var securitySettings by mutableStateOf(SecuritySettings())
+    private var hasPassword by mutableStateOf(false)
+    private var deviceSupportsBiometric by mutableStateOf(false)
+    private var showSplash by mutableStateOf(true)
+    private var isUnlocked by mutableStateOf(false)
+    private var lockError by mutableStateOf<String?>(null)
+    private var showOnboardingOnFirstOpen by mutableStateOf(false)
+    private var biometricPromptInFlight = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        securityManager = SecurityManager(this)
+        refreshSecurityState()
+        isUnlocked = !securitySettings.isLockEnabled
+        showOnboardingOnFirstOpen = !securitySettings.hasSeenInstructions
+
         handleIncomingIntent(intent)
 
         setContent {
             PageBankTheme {
-                PageBankScreen(viewModel = viewModel)
+                val gate = when {
+                    showSplash -> AppGateState.SPLASH
+                    securitySettings.isLockEnabled && !isUnlocked -> AppGateState.LOCKED
+                    else -> AppGateState.READY
+                }
+
+                AnimatedContent(
+                    targetState = gate,
+                    transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
+                    label = "app_gate"
+                ) { currentGate ->
+                    when (currentGate) {
+                        AppGateState.SPLASH -> {
+                            PageBankSplashScreen(
+                                onFinished = { showSplash = false }
+                            )
+                        }
+
+                        AppGateState.LOCKED -> {
+                            VaultLockScreen(
+                                biometricAvailable = securitySettings.isBiometricEnabled && deviceSupportsBiometric,
+                                errorMessage = lockError,
+                                onUnlockWithPassword = { input ->
+                                    if (securityManager.verifyPassword(input)) {
+                                        lockError = null
+                                        isUnlocked = true
+                                    } else {
+                                        lockError = "Incorrect password or PIN"
+                                    }
+                                },
+                                onRequestBiometric = { triggerBiometricUnlock() },
+                                onClearError = { lockError = null }
+                            )
+                        }
+
+                        AppGateState.READY -> {
+                            PageBankScreen(
+                                viewModel = viewModel,
+                                securitySettings = securitySettings,
+                                hasPassword = hasPassword,
+                                deviceSupportsBiometric = deviceSupportsBiometric,
+                                showOnboardingOnFirstOpen = showOnboardingOnFirstOpen,
+                                onOnboardingDismissed = {
+                                    securityManager.markInstructionsSeen()
+                                    showOnboardingOnFirstOpen = false
+                                    refreshSecurityState()
+                                },
+                                onSetPassword = { password ->
+                                    securityManager.setPassword(password)
+                                    isUnlocked = true
+                                    refreshSecurityState()
+                                },
+                                onDisableLock = { currentPassword ->
+                                    val valid = securityManager.verifyPassword(currentPassword)
+                                    if (valid) {
+                                        securityManager.disableAndClearLock()
+                                        isUnlocked = true
+                                        refreshSecurityState()
+                                    }
+                                    valid
+                                },
+                                onToggleBiometric = { enabled ->
+                                    securityManager.setBiometricEnabled(enabled)
+                                    refreshSecurityState()
+                                },
+                                onToggleLockOnResume = { enabled ->
+                                    securityManager.setLockOnResume(enabled)
+                                    refreshSecurityState()
+                                },
+                                onLockNow = {
+                                    if (securitySettings.isLockEnabled) {
+                                        lockError = null
+                                        isUnlocked = false
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!biometricPromptInFlight && securitySettings.isLockEnabled && securitySettings.lockOnResume) {
+            isUnlocked = false
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::securityManager.isInitialized) {
+            deviceSupportsBiometric = securityManager.canUseBiometrics(this)
         }
     }
 
@@ -35,6 +163,29 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleIncomingIntent(intent)
+    }
+
+    private fun refreshSecurityState() {
+        securitySettings = securityManager.loadSettings()
+        hasPassword = securityManager.hasPasswordSet()
+        deviceSupportsBiometric = securityManager.canUseBiometrics(this)
+    }
+
+    private fun triggerBiometricUnlock() {
+        if (!securitySettings.isBiometricEnabled || !deviceSupportsBiometric || biometricPromptInFlight) return
+        biometricPromptInFlight = true
+        securityManager.showBiometricPrompt(
+            activity = this,
+            onSuccess = {
+                biometricPromptInFlight = false
+                lockError = null
+                isUnlocked = true
+            },
+            onError = { msg ->
+                biometricPromptInFlight = false
+                lockError = msg
+            }
+        )
     }
 
     private fun handleIncomingIntent(intent: Intent?) {

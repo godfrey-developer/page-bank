@@ -669,7 +669,10 @@ fun ShareBookmarkSheet(
 @Composable
 fun VaultToolsSheet(
     totalCount: Int,
+    isLockEnabled: Boolean,
     onDismiss: () -> Unit,
+    onOpenInstructions: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onExportClick: () -> Unit,
     onImportJson: (String) -> Unit
 ) {
@@ -699,6 +702,28 @@ fun VaultToolsSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onOpenSecurity,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (isLockEnabled) "Lock: ON" else "App Lock")
+                }
+                OutlinedButton(
+                    onClick = onOpenInstructions,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("How to Use")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
@@ -706,16 +731,16 @@ fun VaultToolsSheet(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
-                        text = "How to save directly from other apps",
+                        text = "Quick tip: save from any app",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "1. Open any video or post on YouTube, TikTok, or Instagram.\n" +
+                        text = "1. Open any video, post, or article.\n" +
                             "2. Tap Share → More → Page Bank.\n" +
-                            "3. Pick a collection, add a note, and Page Bank grabs the preview automatically.",
+                            "3. Links from the same website are grouped & counted automatically at the top.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
                     )

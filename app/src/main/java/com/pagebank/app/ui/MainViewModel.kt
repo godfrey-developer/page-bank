@@ -8,13 +8,13 @@ import com.pagebank.app.data.model.CollectionSummary
 import com.pagebank.app.data.model.DefaultCollections
 import com.pagebank.app.data.model.LinkPlatform
 import com.pagebank.app.data.repository.BookmarkRepository
+import com.pagebank.app.data.util.UrlExtractor
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +30,13 @@ enum class LayoutMode {
     GRID
 }
 
+data class SourceFilterItem(
+    val key: String,
+    val label: String,
+    val count: Int,
+    val platform: LinkPlatform
+)
+
 data class PendingIncomingLink(
     val url: String,
     val suggestedTitle: String = "",
@@ -42,9 +49,9 @@ data class PageBankUiState(
     val visibleBookmarks: List<BookmarkEntity> = emptyList(),
     val collections: List<CollectionSummary> = emptyList(),
     val availableCollectionNames: List<String> = DefaultCollections.presets,
-    val platformCounts: Map<LinkPlatform, Int> = emptyMap(),
+    val sourceFilters: List<SourceFilterItem> = emptyList(),
+    val selectedSourceKey: String? = null,
     val selectedTab: BankTab = BankTab.BANK,
-    val selectedPlatform: LinkPlatform? = null,
     val selectedCollection: String? = null,
     val searchQuery: String = "",
     val isSearchActive: Boolean = false,
@@ -65,7 +72,7 @@ class MainViewModel(
 ) : ViewModel() {
 
     private val selectedTab = MutableStateFlow(BankTab.BANK)
-    private val selectedPlatform = MutableStateFlow<LinkPlatform?>(null)
+    private val selectedSourceKey = MutableStateFlow<String?>(null)
     private val selectedCollection = MutableStateFlow<String?>(null)
     private val searchQuery = MutableStateFlow("")
     private val isSearchActive = MutableStateFlow(false)
@@ -79,19 +86,51 @@ class MainViewModel(
     val uiState: StateFlow<PageBankUiState> = combine(
         repository.bookmarks,
         selectedTab,
-        selectedPlatform,
+        selectedSourceKey,
         selectedCollection,
         combine(searchQuery, isSearchActive, layoutMode, refreshingIds, pendingIncomingLink) { q, active, layout, refreshing, incoming ->
             FilterExtras(q, active, layout, refreshing, incoming)
         }
-    ) { all, tab, platform, collection, extras ->
+    ) { all, tab, sourceKey, collection, extras ->
         val query = extras.searchQuery.trim().lowercase()
         val base = when (tab) {
             BankTab.FAVORITES -> all.filter { it.isFavorite }
             else -> all
         }
+
+        // Automatically detect & count every website across saved links
+        val groupedBySource = all.groupBy { UrlExtractor.extractSourceKey(it.url) }
+        val coreSources = listOf(
+            "youtube" to LinkPlatform.YOUTUBE,
+            "tiktok" to LinkPlatform.TIKTOK,
+            "instagram" to LinkPlatform.INSTAGRAM
+        )
+        val coreFilters = coreSources.map { (key, platform) ->
+            SourceFilterItem(
+                key = key,
+                label = UrlExtractor.formatSourceDisplayName(key),
+                count = groupedBySource[key]?.size ?: 0,
+                platform = platform
+            )
+        }
+        val coreKeys = coreSources.map { it.first }.toSet()
+        val dynamicSiteFilters = groupedBySource.entries
+            .filter { (key, items) -> key !in coreKeys && key.isNotBlank() && items.isNotEmpty() }
+            .map { (key, items) ->
+                SourceFilterItem(
+                    key = key,
+                    label = UrlExtractor.formatSourceDisplayName(key),
+                    count = items.size,
+                    platform = LinkPlatform.WEB
+                )
+            }
+            .sortedWith(compareByDescending<SourceFilterItem> { it.count }.thenBy { it.label.lowercase() })
+
+        val sourceFilters = coreFilters + dynamicSiteFilters
+
         val filtered = base.filter { item ->
-            val matchesPlatform = platform == null || item.platformEnum == platform
+            val itemSourceKey = UrlExtractor.extractSourceKey(item.url)
+            val matchesSource = sourceKey == null || itemSourceKey == sourceKey
             val matchesCollection = collection == null || item.collection.equals(collection, ignoreCase = true)
             val matchesQuery = query.isEmpty() ||
                 item.title.lowercase().contains(query) ||
@@ -100,16 +139,13 @@ class MainViewModel(
                 item.note.lowercase().contains(query) ||
                 item.url.lowercase().contains(query) ||
                 item.collection.lowercase().contains(query) ||
-                item.platformEnum.displayName.lowercase().contains(query)
-            matchesPlatform && matchesCollection && matchesQuery
+                item.platformEnum.displayName.lowercase().contains(query) ||
+                UrlExtractor.formatSourceDisplayName(itemSourceKey).lowercase().contains(query)
+            matchesSource && matchesCollection && matchesQuery
         }
 
-        val platformCounts = LinkPlatform.entries.associateWith { p ->
-            all.count { it.platformEnum == p }
-        }
-
-        val grouped = all.groupBy { it.collection.ifBlank { DefaultCollections.WATCH_LATER } }
-        val collectionSummaries = grouped.entries
+        val groupedCollections = all.groupBy { it.collection.ifBlank { DefaultCollections.WATCH_LATER } }
+        val collectionSummaries = groupedCollections.entries
             .map { (name, items) ->
                 val topPlatform = items.groupingBy { it.platformEnum }.eachCount()
                     .maxByOrNull { it.value }?.key ?: LinkPlatform.WEB
@@ -129,14 +165,21 @@ class MainViewModel(
             .filter { it.isNotBlank() }
             .distinct()
 
+        // If user deleted the last item from a dynamic website pill, reset filter automatically
+        val effectiveSourceKey = if (sourceKey != null && sourceKey !in coreKeys && groupedBySource[sourceKey].isNullOrEmpty()) {
+            null
+        } else {
+            sourceKey
+        }
+
         PageBankUiState(
             allBookmarks = all,
             visibleBookmarks = filtered,
             collections = collectionSummaries,
             availableCollectionNames = collectionNames,
-            platformCounts = platformCounts,
+            sourceFilters = sourceFilters,
+            selectedSourceKey = effectiveSourceKey,
             selectedTab = tab,
-            selectedPlatform = platform,
             selectedCollection = collection,
             searchQuery = extras.searchQuery,
             isSearchActive = extras.isSearchActive,
@@ -164,13 +207,13 @@ class MainViewModel(
         }
     }
 
-    fun selectPlatform(platform: LinkPlatform?) {
-        selectedPlatform.value = if (selectedPlatform.value == platform) null else platform
+    fun selectSource(sourceKey: String?) {
+        selectedSourceKey.value = if (selectedSourceKey.value == sourceKey) null else sourceKey
     }
 
     fun openCollection(name: String) {
         selectedCollection.value = name
-        selectedPlatform.value = null
+        selectedSourceKey.value = null
         selectedTab.value = BankTab.BANK
     }
 
@@ -215,7 +258,8 @@ class MainViewModel(
                 )
             }.onSuccess { saved ->
                 pendingIncomingLink.value = null
-                _events.tryEmit(UiEvent.Message("Saved to ${saved.collection} • Fetching preview…"))
+                val siteName = UrlExtractor.formatSourceDisplayName(UrlExtractor.extractSourceKey(saved.url))
+                _events.tryEmit(UiEvent.Message("Saved under $siteName in ${saved.collection}"))
                 onSaved?.invoke()
             }.onFailure { err ->
                 _events.tryEmit(UiEvent.Message(err.message ?: "Could not save that link"))

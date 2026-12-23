@@ -150,8 +150,78 @@ object UrlExtractor {
 
     fun extractHost(url: String): String {
         return runCatching {
-            (URI(url.trim()).host ?: url).removePrefix("www.").removePrefix("m.")
-        }.getOrElse { url }
+            (URI(url.trim()).host ?: url).lowercase().removePrefix("www.").removePrefix("m.").removePrefix("mobile.")
+        }.getOrElse { url.lowercase() }
+    }
+
+    /**
+     * Groups links from the same website together (including common short/alias domains
+     * and subdomains like m.reddit.com / old.reddit.com -> reddit.com).
+     */
+    fun extractSourceKey(url: String): String {
+        val platform = detectPlatform(url)
+        return when (platform) {
+            LinkPlatform.YOUTUBE -> "youtube"
+            LinkPlatform.TIKTOK -> "tiktok"
+            LinkPlatform.INSTAGRAM -> "instagram"
+            LinkPlatform.WEB -> {
+                val host = extractHost(url)
+                when {
+                    host == "x.com" || host == "twitter.com" || host == "t.co" || host.endsWith(".x.com") || host.endsWith(".twitter.com") -> "x.com"
+                    host == "fb.watch" || host == "fb.com" || host == "facebook.com" || host.endsWith(".facebook.com") -> "facebook.com"
+                    host == "lnkd.in" || host == "linkedin.com" || host.endsWith(".linkedin.com") -> "linkedin.com"
+                    host == "pin.it" || host == "pinterest.com" || host.endsWith(".pinterest.com") -> "pinterest.com"
+                    host == "redd.it" || host == "reddit.com" || host.endsWith(".reddit.com") -> "reddit.com"
+                    host == "youtu.be" -> "youtube"
+                    else -> extractRegistrableDomain(host)
+                }
+            }
+        }
+    }
+
+    private fun extractRegistrableDomain(cleanHost: String): String {
+        val parts = cleanHost.split(".").filter { it.isNotBlank() }
+        if (parts.size <= 2) return cleanHost
+        val multiPartSuffixes = setOf(
+            "co.uk", "org.uk", "ac.uk", "gov.uk",
+            "co.tz", "or.tz", "ac.tz", "go.tz",
+            "co.ke", "or.ke", "ac.ke",
+            "co.za", "org.za", "com.au", "net.au", "org.au",
+            "co.in", "co.jp", "com.br", "com.ng", "co.nz"
+        )
+        val lastTwo = "${parts[parts.size - 2]}.${parts[parts.size - 1]}"
+        return if (lastTwo in multiPartSuffixes && parts.size >= 3) {
+            "${parts[parts.size - 3]}.$lastTwo"
+        } else {
+            lastTwo
+        }
+    }
+
+    fun formatSourceDisplayName(sourceKey: String): String {
+        return when (sourceKey) {
+            "youtube" -> "YouTube"
+            "tiktok" -> "TikTok"
+            "instagram" -> "Instagram"
+            "x.com" -> "X"
+            "facebook.com" -> "Facebook"
+            "linkedin.com" -> "LinkedIn"
+            "pinterest.com" -> "Pinterest"
+            "reddit.com" -> "Reddit"
+            "github.com" -> "GitHub"
+            "medium.com" -> "Medium"
+            "spotify.com" -> "Spotify"
+            "netflix.com" -> "Netflix"
+            "twitch.tv" -> "Twitch"
+            "whatsapp.com" -> "WhatsApp"
+            "t.me" -> "Telegram"
+            "android.com" -> "Android"
+            "google.com" -> "Google"
+            "wikipedia.org" -> "Wikipedia"
+            else -> {
+                val base = sourceKey.substringBefore(".")
+                if (base.length in 2..20) base.replaceFirstChar { it.uppercase() } else sourceKey
+            }
+        }
     }
 
     fun buildFallbackTitle(url: String, platform: LinkPlatform = detectPlatform(url)): String {
@@ -160,7 +230,7 @@ object UrlExtractor {
             LinkPlatform.YOUTUBE -> "YouTube $type"
             LinkPlatform.TIKTOK -> extractTikTokHandleHint(url)?.let { "TikTok $type by $it" } ?: "TikTok $type"
             LinkPlatform.INSTAGRAM -> extractInstagramHandleHint(url)?.let { "Instagram $type by $it" } ?: "Instagram $type"
-            LinkPlatform.WEB -> extractHost(url).replaceFirstChar { it.uppercase() }
+            LinkPlatform.WEB -> formatSourceDisplayName(extractSourceKey(url))
         }
     }
 

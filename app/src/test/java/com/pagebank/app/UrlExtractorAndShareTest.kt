@@ -76,4 +76,28 @@ class UrlExtractorAndShareTest {
         assertTrue(deepLink.startsWith("pagebank://save?url="))
         assertTrue(deepLink.contains("collection=Tech"))
     }
+
+    @Test
+    fun groupsWebsitesAcrossSubdomainsAndAliases() {
+        assertEquals("youtube", UrlExtractor.extractSourceKey("https://youtu.be/abc123"))
+        assertEquals("youtube", UrlExtractor.extractSourceKey("https://m.youtube.com/shorts/abc123"))
+        assertEquals("tiktok", UrlExtractor.extractSourceKey("https://vm.tiktok.com/ZM6abc/"))
+        assertEquals("instagram", UrlExtractor.extractSourceKey("https://www.instagram.com/reel/XYZ/"))
+
+        assertEquals("reddit.com", UrlExtractor.extractSourceKey("https://old.reddit.com/r/androiddev/"))
+        assertEquals("reddit.com", UrlExtractor.extractSourceKey("https://www.reddit.com/r/kotlin/"))
+        assertEquals("Reddit", UrlExtractor.formatSourceDisplayName("reddit.com"))
+
+        assertEquals("x.com", UrlExtractor.extractSourceKey("https://twitter.com/androiddev/status/123"))
+        assertEquals("x.com", UrlExtractor.extractSourceKey("https://x.com/androiddev/status/456"))
+        assertEquals("X", UrlExtractor.formatSourceDisplayName("x.com"))
+
+        assertEquals("facebook.com", UrlExtractor.extractSourceKey("https://fb.watch/xyz/"))
+        assertEquals("facebook.com", UrlExtractor.extractSourceKey("https://m.facebook.com/story/"))
+
+        assertEquals("android.com", UrlExtractor.extractSourceKey("https://developer.android.com/compose"))
+        assertEquals("Android", UrlExtractor.formatSourceDisplayName("android.com"))
+
+        assertEquals("example.co.tz", UrlExtractor.extractSourceKey("https://news.example.co.tz/article"))
+    }
 }

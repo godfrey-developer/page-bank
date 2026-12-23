@@ -4,13 +4,17 @@
 
 ## Download & Install (Android 8.0+)
 
-- **Direct APK Download**: [PageBank-v1.0.0-debug.apk (17 MB)](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.0.0-debug.apk)
+- **Direct APK Download**: [PageBank-v1.1.0-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.1.0-debug.apk)
 - **GitHub Download Page**: [View `apk` branch](https://github.com/godfrey-developer/page-bank/tree/apk)
 
 Tap the link on your Android phone, open the downloaded APK, and allow *Install unknown apps* if prompted.
 
 ## Features
 
+- **Animated Splash Screen**: Android 12+ system splash screen plus an animated **Page Bank** launch screen.
+- **How to Use Guide**: Interactive 5-step onboarding walkthrough on first launch, always re-openable via the **?** icon or **Tools → How to Use**.
+- **Password / PIN & Fingerprint Lock**: Optional salted SHA-256 password/PIN protection with native Android biometric/fingerprint unlock (`BiometricPrompt`), Lock on Resume, and a quick Lock button.
+- **Dynamic Website Filter Pills**: Always shows **YouTube**, **TikTok**, and **Instagram** counts, and **automatically detects any other website** you save (e.g., Reddit, X, Facebook, GitHub, Android) with live counts grouping subdomains together.
 - **Share-Sheet Capture**: Tap **Share → Page Bank** directly from YouTube, TikTok, Instagram, or any browser (`ACTION_SEND`). Automatically extracts URLs even from messy share captions.
 - **Rich Link Previews**:
   - **YouTube** videos & Shorts via YouTube oEmbed + HD thumbnail fallback.
@@ -23,7 +27,7 @@ Tap the link on your Android phone, open the downloaded APK, and allow *Install 
   - Direct URL share or clipboard copy.
   - **Page Bank direct-save deep links** (`pagebank://save?...`) for sharing straight into another Page Bank user's vault.
   - **Share Collection** digest for sending a numbered list of links in one tap.
-- **Collections, Search & Layouts**: Filter by platform (`All`, `YouTube`, `TikTok`, `Instagram`, `Web`), search across titles/creators/notes/URLs, switch between rich **List** and **2-column Grid** views, star **Favorites**, and export/import JSON backups.
+- **Collections, Search & Layouts**: Search across titles/creators/websites/notes/URLs, switch between rich **List** and **2-column Grid** views, star **Favorites**, and export/import JSON backups.
 - **Light & Dark Themes**: Warm editorial Material 3 palette with custom adaptive launcher icon.
 
 ## Project Structure

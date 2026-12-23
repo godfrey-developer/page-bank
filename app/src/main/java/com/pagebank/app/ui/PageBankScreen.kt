@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
@@ -85,13 +86,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.pagebank.app.data.model.BookmarkEntity
 import com.pagebank.app.data.model.CollectionSummary
-import com.pagebank.app.data.model.LinkPlatform
+import com.pagebank.app.data.security.SecuritySettings
 import com.pagebank.app.data.util.ShareHelper
 import com.pagebank.app.ui.components.AddLinkSheet
 import com.pagebank.app.ui.components.BookmarkDetailSheet
 import com.pagebank.app.ui.components.BookmarkGridCard
 import com.pagebank.app.ui.components.BookmarkRichCard
+import com.pagebank.app.ui.components.HowToUseSheet
 import com.pagebank.app.ui.components.PageBankLogoMark
+import com.pagebank.app.ui.components.SecuritySettingsSheet
 import com.pagebank.app.ui.components.ShareBookmarkSheet
 import com.pagebank.app.ui.components.StylizedPlatformFallback
 import com.pagebank.app.ui.components.VaultToolsSheet
@@ -101,7 +104,17 @@ import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun PageBankScreen(
-    viewModel: MainViewModel
+    viewModel: MainViewModel,
+    securitySettings: SecuritySettings,
+    hasPassword: Boolean,
+    deviceSupportsBiometric: Boolean,
+    showOnboardingOnFirstOpen: Boolean,
+    onOnboardingDismissed: () -> Unit,
+    onSetPassword: (String) -> Unit,
+    onDisableLock: (String) -> Boolean,
+    onToggleBiometric: (Boolean) -> Unit,
+    onToggleLockOnResume: (Boolean) -> Unit,
+    onLockNow: () -> Unit
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -109,10 +122,17 @@ fun PageBankScreen(
 
     var showAddSheet by remember { mutableStateOf(false) }
     var showToolsSheet by remember { mutableStateOf(false) }
+    var showSecuritySheet by remember { mutableStateOf(false) }
+    var showHowToUseSheet by remember { mutableStateOf(false) }
     var selectedBookmarkId by remember { mutableStateOf<Long?>(null) }
     var shareTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
 
-    // Open Quick Save sheet automatically whenever Android shares a link into Page Bank
+    LaunchedEffect(showOnboardingOnFirstOpen) {
+        if (showOnboardingOnFirstOpen) {
+            showHowToUseSheet = true
+        }
+    }
+
     LaunchedEffect(state.pendingIncomingLink) {
         if (state.pendingIncomingLink != null) {
             showAddSheet = true
@@ -211,6 +231,7 @@ fun PageBankScreen(
                 totalCount = state.allBookmarks.size,
                 activeCollection = state.selectedCollection,
                 isSearchActive = state.isSearchActive,
+                isLockEnabled = securitySettings.isLockEnabled,
                 layoutMode = state.layoutMode,
                 showLayoutToggle = state.selectedTab != BankTab.COLLECTIONS,
                 onBackFromCollection = { viewModel.clearCollectionFilter() },
@@ -227,6 +248,8 @@ fun PageBankScreen(
                 },
                 onToggleSearch = viewModel::toggleSearch,
                 onToggleLayout = viewModel::toggleLayoutMode,
+                onHelpClick = { showHowToUseSheet = true },
+                onLockNow = onLockNow,
                 onOpenTools = { showToolsSheet = true }
             )
 
@@ -238,7 +261,7 @@ fun PageBankScreen(
                 OutlinedTextField(
                     value = state.searchQuery,
                     onValueChange = viewModel::updateSearchQuery,
-                    placeholder = { Text("Search titles, creators, notes or URLs…") },
+                    placeholder = { Text("Search titles, websites, notes or URLs…") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (state.searchQuery.isNotEmpty()) {
@@ -256,11 +279,11 @@ fun PageBankScreen(
             }
 
             if (state.selectedTab != BankTab.COLLECTIONS) {
-                PlatformFilterStrip(
-                    selectedPlatform = state.selectedPlatform,
-                    counts = state.platformCounts,
+                DynamicSourceFilterStrip(
+                    sourceFilters = state.sourceFilters,
+                    selectedSourceKey = state.selectedSourceKey,
                     totalCount = state.allBookmarks.size,
-                    onSelect = viewModel::selectPlatform
+                    onSelect = viewModel::selectSource
                 )
             }
 
@@ -290,10 +313,10 @@ fun PageBankScreen(
                         if (state.visibleBookmarks.isEmpty()) {
                             EmptyBankState(
                                 isFavoritesTab = tab == BankTab.FAVORITES,
-                                hasFilters = state.selectedPlatform != null || state.searchQuery.isNotBlank() || state.selectedCollection != null,
+                                hasFilters = state.selectedSourceKey != null || state.searchQuery.isNotBlank() || state.selectedCollection != null,
                                 onAddClick = { showAddSheet = true },
                                 onClearFilters = {
-                                    viewModel.selectPlatform(null)
+                                    viewModel.selectSource(null)
                                     viewModel.clearCollectionFilter()
                                     viewModel.updateSearchQuery("")
                                 }
@@ -409,7 +432,16 @@ fun PageBankScreen(
     if (showToolsSheet) {
         VaultToolsSheet(
             totalCount = state.allBookmarks.size,
+            isLockEnabled = securitySettings.isLockEnabled,
             onDismiss = { showToolsSheet = false },
+            onOpenInstructions = {
+                showToolsSheet = false
+                showHowToUseSheet = true
+            },
+            onOpenSecurity = {
+                showToolsSheet = false
+                showSecuritySheet = true
+            },
             onExportClick = {
                 showToolsSheet = false
                 viewModel.exportAllBookmarks()
@@ -420,6 +452,34 @@ fun PageBankScreen(
             }
         )
     }
+
+    if (showSecuritySheet) {
+        SecuritySettingsSheet(
+            settings = securitySettings,
+            hasPassword = hasPassword,
+            deviceSupportsBiometric = deviceSupportsBiometric,
+            onSetPassword = onSetPassword,
+            onDisableLock = onDisableLock,
+            onToggleBiometric = onToggleBiometric,
+            onToggleLockOnResume = onToggleLockOnResume,
+            onLockNow = {
+                showSecuritySheet = false
+                onLockNow()
+            },
+            onDismiss = { showSecuritySheet = false }
+        )
+    }
+
+    if (showHowToUseSheet) {
+        HowToUseSheet(
+            isFirstLaunch = showOnboardingOnFirstOpen,
+            onOpenSecurity = { showSecuritySheet = true },
+            onDismiss = {
+                showHowToUseSheet = false
+                if (showOnboardingOnFirstOpen) onOnboardingDismissed()
+            }
+        )
+    }
 }
 
 @Composable
@@ -427,18 +487,21 @@ private fun PageBankHeader(
     totalCount: Int,
     activeCollection: String?,
     isSearchActive: Boolean,
+    isLockEnabled: Boolean,
     layoutMode: LayoutMode,
     showLayoutToggle: Boolean,
     onBackFromCollection: () -> Unit,
     onShareCollection: () -> Unit,
     onToggleSearch: () -> Unit,
     onToggleLayout: () -> Unit,
+    onHelpClick: () -> Unit,
+    onLockNow: () -> Unit,
     onOpenTools: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 6.dp),
+            .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (activeCollection != null) {
@@ -462,13 +525,14 @@ private fun PageBankHeader(
                 Icon(Icons.Rounded.Share, contentDescription = "Share collection")
             }
         } else {
-            PageBankLogoMark(size = 38.dp)
+            PageBankLogoMark(size = 36.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Page Bank",
                     style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1
                 )
                 Text(
                     text = "$totalCount saved link${if (totalCount == 1) "" else "s"}",
@@ -478,32 +542,41 @@ private fun PageBankHeader(
             }
         }
 
-        IconButton(onClick = onToggleSearch) {
+        IconButton(onClick = onToggleSearch, modifier = Modifier.size(38.dp)) {
             Icon(
                 imageVector = if (isSearchActive) Icons.Rounded.Close else Icons.Rounded.Search,
                 contentDescription = "Search"
             )
         }
         if (showLayoutToggle) {
-            IconButton(onClick = onToggleLayout) {
+            IconButton(onClick = onToggleLayout, modifier = Modifier.size(38.dp)) {
                 Icon(
                     imageVector = if (layoutMode == LayoutMode.LIST) Icons.Rounded.GridView else Icons.AutoMirrored.Rounded.ViewList,
                     contentDescription = "Switch layout"
                 )
             }
         }
-        IconButton(onClick = onOpenTools) {
-            Icon(Icons.Rounded.Tune, contentDescription = "Tools and backup")
+        if (isLockEnabled) {
+            IconButton(onClick = onLockNow, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Rounded.Lock, contentDescription = "Lock vault")
+            }
+        } else {
+            IconButton(onClick = onHelpClick, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.HelpOutline, contentDescription = "How to use")
+            }
+        }
+        IconButton(onClick = onOpenTools, modifier = Modifier.size(38.dp)) {
+            Icon(Icons.Rounded.Tune, contentDescription = "Tools and security")
         }
     }
 }
 
 @Composable
-private fun PlatformFilterStrip(
-    selectedPlatform: LinkPlatform?,
-    counts: Map<LinkPlatform, Int>,
+private fun DynamicSourceFilterStrip(
+    sourceFilters: List<SourceFilterItem>,
+    selectedSourceKey: String?,
     totalCount: Int,
-    onSelect: (LinkPlatform?) -> Unit
+    onSelect: (String?) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -513,28 +586,28 @@ private fun PlatformFilterStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
-            selected = selectedPlatform == null,
+            selected = selectedSourceKey == null,
             onClick = { onSelect(null) },
             label = { Text("All ($totalCount)") }
         )
-        LinkPlatform.entries.forEach { platform ->
-            val count = counts[platform] ?: 0
+        sourceFilters.forEach { source ->
+            val selected = selectedSourceKey == source.key
             FilterChip(
-                selected = selectedPlatform == platform,
-                onClick = { onSelect(platform) },
+                selected = selected,
+                onClick = { onSelect(source.key) },
                 leadingIcon = {
                     Icon(
-                        imageVector = platformIcon(platform),
+                        imageVector = platformIcon(source.platform),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
-                        tint = if (selectedPlatform == platform) {
+                        tint = if (selected) {
                             MaterialTheme.colorScheme.onSecondaryContainer
                         } else {
-                            platformBadgeColor(platform)
+                            platformBadgeColor(source.platform)
                         }
                     )
                 },
-                label = { Text("${platform.displayName} ($count)") }
+                label = { Text("${source.label} (${source.count})") }
             )
         }
     }
@@ -683,9 +756,9 @@ private fun EmptyBankState(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = when {
-                hasFilters -> "Try clearing your search or switching platform filters."
+                hasFilters -> "Try clearing your search or switching website filters."
                 isFavoritesTab -> "Tap the heart on any saved video or post to keep it handy here."
-                else -> "Share any link from YouTube, TikTok, or Instagram straight to Page Bank, or tap Save Link below."
+                else -> "Share any link from YouTube, TikTok, Instagram, or any website straight to Page Bank."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
