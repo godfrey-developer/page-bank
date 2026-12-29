@@ -108,9 +108,10 @@ fun PageBankScreen(
     securitySettings: SecuritySettings,
     hasPassword: Boolean,
     deviceSupportsBiometric: Boolean,
+    biometricStatusText: String,
     showOnboardingOnFirstOpen: Boolean,
     onOnboardingDismissed: () -> Unit,
-    onSetPassword: (String) -> Unit,
+    onSetPin: (String) -> Unit,
     onDisableLock: (String) -> Boolean,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleLockOnResume: (Boolean) -> Unit,
@@ -157,7 +158,7 @@ fun PageBankScreen(
                     ShareHelper.shareText(
                         context = context,
                         text = event.json,
-                        chooserTitle = "Export Page Bank Backup"
+                        chooserTitle = "Export Pages Bank Backup"
                     )
                 }
             }
@@ -460,7 +461,8 @@ fun PageBankScreen(
             settings = securitySettings,
             hasPassword = hasPassword,
             deviceSupportsBiometric = deviceSupportsBiometric,
-            onSetPassword = onSetPassword,
+            biometricStatusText = biometricStatusText,
+            onSetPin = onSetPin,
             onDisableLock = onDisableLock,
             onToggleBiometric = onToggleBiometric,
             onToggleLockOnResume = onToggleLockOnResume,
@@ -531,7 +533,7 @@ private fun PageBankHeader(
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Page Bank",
+                    text = "Pages Bank",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1
@@ -750,7 +752,7 @@ private fun EmptyBankState(
             text = when {
                 hasFilters -> "No matching links"
                 isFavoritesTab -> "No favorites yet"
-                else -> "Your Page Bank is empty"
+                else -> "Your Pages Bank is empty"
             },
             style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
@@ -760,7 +762,7 @@ private fun EmptyBankState(
             text = when {
                 hasFilters -> "Try clearing your search or switching website filters."
                 isFavoritesTab -> "Tap the heart on any saved video or post to keep it handy here."
-                else -> "Share any link from YouTube, TikTok, Instagram, or any website straight to Page Bank."
+                else -> "Share any link from YouTube, TikTok, Instagram, or any website straight to Pages Bank."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

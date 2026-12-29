@@ -70,7 +70,7 @@ class UrlExtractorAndShareTest {
         assertTrue(msg.contains("Great Tutorial"))
         assertTrue(msg.contains("Watch at 4:20"))
         assertTrue(msg.contains("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
-        assertTrue(msg.contains("Shared from Page Bank"))
+        assertTrue(msg.contains("Shared from Pages Bank"))
 
         val deepLink = ShareHelper.buildPageBankDeepLink(bookmark)
         assertTrue(deepLink.startsWith("pagebank://save?url="))
@@ -119,5 +119,16 @@ class UrlExtractorAndShareTest {
             "",
             com.pagebank.app.data.remote.LinkPreviewFetcher.normalizeImageUrl("data:image/png;base64,abc", "https://example.com/")
         )
+    }
+
+    @Test
+    fun validatesSixDigitNumericPinOnly() {
+        assertTrue(com.pagebank.app.data.security.SecurityManager.isValidPin("123456"))
+        assertTrue(com.pagebank.app.data.security.SecurityManager.isValidPin("000009"))
+        assertTrue(!com.pagebank.app.data.security.SecurityManager.isValidPin("1234"))
+        assertTrue(!com.pagebank.app.data.security.SecurityManager.isValidPin("1234567"))
+        assertTrue(!com.pagebank.app.data.security.SecurityManager.isValidPin("12a456"))
+        assertTrue(!com.pagebank.app.data.security.SecurityManager.isValidPin("abcdef"))
+        assertEquals("481516", com.pagebank.app.data.security.SecurityManager.filterPinDigits("48a1-5!169"))
     }
 }

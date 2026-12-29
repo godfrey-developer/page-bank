@@ -42,6 +42,7 @@ class MainActivity : FragmentActivity() {
     private var securitySettings by mutableStateOf(SecuritySettings())
     private var hasPassword by mutableStateOf(false)
     private var deviceSupportsBiometric by mutableStateOf(false)
+    private var biometricStatusText by mutableStateOf("")
     private var showSplash by mutableStateOf(true)
     private var isUnlocked by mutableStateOf(false)
     private var lockError by mutableStateOf<String?>(null)
@@ -82,15 +83,25 @@ class MainActivity : FragmentActivity() {
 
                         AppGateState.LOCKED -> {
                             VaultLockScreen(
-                                biometricAvailable = securitySettings.isBiometricEnabled && deviceSupportsBiometric,
+                                biometricEnabled = securitySettings.isBiometricEnabled,
+                                biometricAvailable = deviceSupportsBiometric,
+                                isLegacyPassword = securitySettings.isLegacyPassword,
                                 errorMessage = lockError,
-                                onUnlockWithPassword = { input ->
-                                    if (securityManager.verifyPassword(input)) {
+                                onUnlockWithPin = { input ->
+                                    val valid = securityManager.verifyPin(input)
+                                    if (valid) {
+                                        securityManager.cancelActivePrompt()
+                                        biometricPromptInFlight = false
                                         lockError = null
                                         isUnlocked = true
                                     } else {
-                                        lockError = "Incorrect password or PIN"
+                                        lockError = if (securitySettings.isLegacyPassword) {
+                                            "Incorrect PIN or password"
+                                        } else {
+                                            "Incorrect 6-digit PIN"
+                                        }
                                     }
+                                    valid
                                 },
                                 onRequestBiometric = { triggerBiometricUnlock() },
                                 onClearError = { lockError = null }
@@ -103,19 +114,20 @@ class MainActivity : FragmentActivity() {
                                 securitySettings = securitySettings,
                                 hasPassword = hasPassword,
                                 deviceSupportsBiometric = deviceSupportsBiometric,
+                                biometricStatusText = biometricStatusText,
                                 showOnboardingOnFirstOpen = showOnboardingOnFirstOpen,
                                 onOnboardingDismissed = {
                                     securityManager.markInstructionsSeen()
                                     showOnboardingOnFirstOpen = false
                                     refreshSecurityState()
                                 },
-                                onSetPassword = { password ->
-                                    securityManager.setPassword(password)
+                                onSetPin = { pin ->
+                                    securityManager.setPin(pin)
                                     isUnlocked = true
                                     refreshSecurityState()
                                 },
-                                onDisableLock = { currentPassword ->
-                                    val valid = securityManager.verifyPassword(currentPassword)
+                                onDisableLock = { currentPin ->
+                                    val valid = securityManager.verifyPin(currentPin)
                                     if (valid) {
                                         securityManager.disableAndClearLock()
                                         isUnlocked = true
@@ -133,6 +145,8 @@ class MainActivity : FragmentActivity() {
                                 },
                                 onLockNow = {
                                     if (securitySettings.isLockEnabled) {
+                                        securityManager.cancelActivePrompt()
+                                        biometricPromptInFlight = false
                                         lockError = null
                                         isUnlocked = false
                                     }
@@ -155,8 +169,15 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         if (::securityManager.isInitialized) {
-            deviceSupportsBiometric = securityManager.canUseBiometrics(this)
+            refreshSecurityState()
         }
+    }
+
+    override fun onDestroy() {
+        if (::securityManager.isInitialized) {
+            securityManager.cancelActivePrompt()
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -169,17 +190,32 @@ class MainActivity : FragmentActivity() {
         securitySettings = securityManager.loadSettings()
         hasPassword = securityManager.hasPasswordSet()
         deviceSupportsBiometric = securityManager.canUseBiometrics(this)
+        biometricStatusText = securityManager.getBiometricStatusText(this)
     }
 
     private fun triggerBiometricUnlock() {
-        if (!securitySettings.isBiometricEnabled || !deviceSupportsBiometric || biometricPromptInFlight) return
+        refreshSecurityState()
+        if (!securitySettings.isBiometricEnabled) return
+        if (!deviceSupportsBiometric) {
+            lockError = biometricStatusText
+            return
+        }
+        // Always allow retrying cleanly instead of getting stuck on stale in-flight flags
         biometricPromptInFlight = true
+        lockError = null
         securityManager.showBiometricPrompt(
             activity = this,
             onSuccess = {
                 biometricPromptInFlight = false
                 lockError = null
                 isUnlocked = true
+            },
+            onCancelled = {
+                biometricPromptInFlight = false
+                lockError = null
+            },
+            onSoftFailure = { msg ->
+                lockError = msg
             },
             onError = { msg ->
                 biometricPromptInFlight = false

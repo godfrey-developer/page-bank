@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -73,14 +73,16 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pagebank.app.data.security.SecurityManager
 import com.pagebank.app.data.security.SecuritySettings
 import kotlinx.coroutines.delay
 
@@ -144,7 +146,7 @@ fun PageBankSplashScreen(
                 modifier = Modifier.alpha(textAlpha.value)
             ) {
                 Text(
-                    text = "Page Bank",
+                    text = "Pages Bank",
                     color = Color.White,
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Bold,
@@ -196,8 +198,8 @@ private val guideSteps = listOf(
         subtitle = "Keep YouTube, TikTok, Instagram, and web links in one place.",
         tips = listOf(
             "Open any video or post on YouTube, TikTok, or Instagram.",
-            "Tap Share → More → Page Bank.",
-            "Or tap Save Link (+) inside Page Bank to paste a copied URL."
+            "Tap Share → More → Pages Bank.",
+            "Or tap Save Link (+) inside Pages Bank to paste a copied URL."
         ),
         icon = Icons.Rounded.BookmarkAdd,
         accent = Color(0xFF2B3A8C)
@@ -217,7 +219,7 @@ private val guideSteps = listOf(
         title = "Organize, preview & search",
         subtitle = "Come back to any saved post in seconds.",
         tips = listOf(
-            "Page Bank fetches titles, creators, and thumbnails automatically.",
+            "Pages Bank fetches titles, creators, and thumbnails automatically.",
             "Add personal notes, move links into Collections, and star Favorites.",
             "Switch between full preview cards and the compact 2-column grid."
         ),
@@ -229,19 +231,19 @@ private val guideSteps = listOf(
         subtitle = "Send one gem or an entire collection board.",
         tips = listOf(
             "Tap the Share icon on any card to send a formatted message & link.",
-            "Choose 'Page Bank direct-save link' so other Page Bank users can import it in one tap.",
+            "Choose 'Pages Bank direct-save link' so other Pages Bank users can import it in one tap.",
             "Open Collections and tap Share to send a numbered digest."
         ),
         icon = Icons.Rounded.Share,
         accent = Color(0xFFFF5A5F)
     ),
     GuideStep(
-        title = "Protect with Password or Fingerprint",
+        title = "Protect with 6-digit PIN or Fingerprint",
         subtitle = "Keep your saved links private whenever you want.",
         tips = listOf(
             "Tap the Settings/Tools icon in the top bar and open Security & App Lock.",
-            "Set a Password or PIN (4+ characters) and turn on Fingerprint Unlock.",
-            "Use the Lock button anytime to instantly lock your Page Bank."
+            "Set a 6-digit number PIN and turn on Fingerprint Unlock.",
+            "Use the Lock button anytime to instantly lock your Pages Bank."
         ),
         icon = Icons.Rounded.Security,
         accent = Color(0xFF5D46C4)
@@ -285,7 +287,7 @@ fun HowToUseSheet(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (isFirstLaunch) "Welcome to Page Bank" else "How to Use Page Bank",
+                        text = if (isFirstLaunch) "Welcome to Pages Bank" else "How to Use Pages Bank",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -379,7 +381,6 @@ fun HowToUseSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Page indicator dots
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
@@ -426,7 +427,7 @@ fun HowToUseSheet(
                     ) {
                         Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Set Lock")
+                        Text("Set PIN")
                     }
                 }
                 Button(
@@ -449,18 +450,40 @@ fun HowToUseSheet(
 
 @Composable
 fun VaultLockScreen(
+    biometricEnabled: Boolean,
     biometricAvailable: Boolean,
+    isLegacyPassword: Boolean,
     errorMessage: String?,
-    onUnlockWithPassword: (String) -> Unit,
+    onUnlockWithPin: (String) -> Boolean,
     onRequestBiometric: () -> Unit,
     onClearError: () -> Unit
 ) {
-    var password by remember { mutableStateOf("") }
-    var showPassword by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    var pin by remember { mutableStateOf("") }
+    var useLegacyInput by remember { mutableStateOf(false) }
+    var legacyPassword by remember { mutableStateOf("") }
+    var showLegacyChars by remember { mutableStateOf(false) }
 
-    LaunchedEffect(biometricAvailable) {
-        if (biometricAvailable) {
+    // Wait briefly so the activity window has focus before presenting BiometricPrompt
+    LaunchedEffect(biometricEnabled, biometricAvailable) {
+        if (biometricEnabled && biometricAvailable) {
+            delay(280)
             onRequestBiometric()
+        }
+    }
+
+    fun appendDigit(digit: String) {
+        if (pin.length >= SecurityManager.PIN_LENGTH) return
+        onClearError()
+        val next = pin + digit
+        pin = next
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (next.length == SecurityManager.PIN_LENGTH) {
+            val unlocked = onUnlockWithPin(next)
+            if (!unlocked) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                pin = ""
+            }
         }
     }
 
@@ -471,7 +494,7 @@ fun VaultLockScreen(
                 Brush.verticalGradient(
                     colors = listOf(
                         MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
                     )
                 )
             )
@@ -482,92 +505,259 @@ fun VaultLockScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            PageBankLogoMark(size = 64.dp)
-            Spacer(modifier = Modifier.height(16.dp))
+            PageBankLogoMark(size = 60.dp)
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "Page Bank Locked",
+                text = "Pages Bank Locked",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = if (biometricAvailable) {
-                    "Enter your password/PIN or use your fingerprint to unlock your saved links."
-                } else {
-                    "Enter your password/PIN to unlock your saved links."
+                text = when {
+                    useLegacyInput -> "Enter your previous password to unlock."
+                    biometricEnabled && biometricAvailable -> "Enter your 6-digit PIN or use your fingerprint"
+                    else -> "Enter your 6-digit PIN"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            OutlinedTextField(
-                value = password,
-                onValueChange = {
-                    password = it
-                    onClearError()
-                },
-                label = { Text("Password or PIN") },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        if (password.isNotBlank()) onUnlockWithPassword(password)
-                    }
-                ),
-                leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = "Toggle password visibility"
-                        )
-                    }
-                },
-                isError = !errorMessage.isNullOrBlank(),
-                supportingText = errorMessage?.let { msg -> { Text(msg) } },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Button(
-                onClick = { onUnlockWithPassword(password) },
-                enabled = password.isNotBlank(),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(19.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Unlock Page Bank")
-            }
-
-            if (biometricAvailable) {
-                Spacer(modifier = Modifier.height(14.dp))
-                OutlinedButton(
-                    onClick = onRequestBiometric,
+            if (useLegacyInput) {
+                OutlinedTextField(
+                    value = legacyPassword,
+                    onValueChange = {
+                        legacyPassword = it
+                        onClearError()
+                    },
+                    label = { Text("Previous password") },
+                    singleLine = true,
+                    visualTransformation = if (showLegacyChars) VisualTransformation.None else PasswordVisualTransformation(),
+                    leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = { showLegacyChars = !showLegacyChars }) {
+                            Icon(
+                                imageVector = if (showLegacyChars) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Toggle visibility"
+                            )
+                        }
+                    },
+                    isError = !errorMessage.isNullOrBlank(),
+                    supportingText = errorMessage?.let { msg -> { Text(msg) } },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        val unlocked = onUnlockWithPin(legacyPassword)
+                        if (!unlocked) legacyPassword = ""
+                    },
+                    enabled = legacyPassword.isNotBlank(),
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(50.dp)
                 ) {
-                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Rounded.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock with Fingerprint")
+                    Text("Unlock Pages Bank")
+                }
+            } else {
+                // 6 PIN dots
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(SecurityManager.PIN_LENGTH) { index ->
+                        val filled = index < pin.length
+                        val hasErr = !errorMessage.isNullOrBlank() && pin.isEmpty()
+                        Surface(
+                            modifier = Modifier.size(if (filled) 17.dp else 15.dp),
+                            shape = CircleShape,
+                            color = when {
+                                filled -> MaterialTheme.colorScheme.primary
+                                hasErr -> MaterialTheme.colorScheme.error.copy(alpha = 0.25f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                width = 1.5.dp,
+                                color = when {
+                                    filled -> MaterialTheme.colorScheme.primary
+                                    hasErr -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.outline
+                                }
+                            )
+                        ) {}
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Box(modifier = Modifier.height(22.dp), contentAlignment = Alignment.Center) {
+                    if (!errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = errorMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        Text(
+                            text = "${pin.length} / ${SecurityManager.PIN_LENGTH} digits",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                // Numeric keypad
+                val rows = listOf(
+                    listOf("1", "2", "3"),
+                    listOf("4", "5", "6"),
+                    listOf("7", "8", "9")
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rows.forEach { row ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            row.forEach { digit ->
+                                PinPadButton(
+                                    label = digit,
+                                    onClick = { appendDigit(digit) }
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Left bottom slot: Fingerprint button
+                        if (biometricEnabled && biometricAvailable) {
+                            Surface(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onClearError()
+                                        onRequestBiometric()
+                                    },
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fingerprint,
+                                        contentDescription = "Unlock with fingerprint",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.size(72.dp))
+                        }
+
+                        PinPadButton(
+                            label = "0",
+                            onClick = { appendDigit("0") }
+                        )
+
+                        // Right bottom slot: Backspace
+                        Surface(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .clickable(enabled = pin.isNotEmpty()) {
+                                    if (pin.isNotEmpty()) {
+                                        pin = pin.dropLast(1)
+                                        onClearError()
+                                    }
+                                },
+                            shape = CircleShape,
+                            color = Color.Transparent
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                                    contentDescription = "Delete digit",
+                                    tint = if (pin.isNotEmpty()) {
+                                        MaterialTheme.colorScheme.onBackground
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                    },
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
+
+            if (biometricEnabled && biometricAvailable) {
+                Spacer(modifier = Modifier.height(16.dp))
+                TextButton(
+                    onClick = {
+                        onClearError()
+                        onRequestBiometric()
+                    }
+                ) {
+                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Tap to unlock with Fingerprint")
+                }
+            }
+
+            if (isLegacyPassword) {
+                TextButton(
+                    onClick = {
+                        useLegacyInput = !useLegacyInput
+                        pin = ""
+                        legacyPassword = ""
+                        onClearError()
+                    }
+                ) {
+                    Text(if (useLegacyInput) "Use 6-digit PIN keypad" else "Use previous password")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinPadButton(
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(72.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
     }
 }
@@ -578,20 +768,21 @@ fun SecuritySettingsSheet(
     settings: SecuritySettings,
     hasPassword: Boolean,
     deviceSupportsBiometric: Boolean,
-    onSetPassword: (String) -> Unit,
-    onDisableLock: (currentPassword: String) -> Boolean,
+    biometricStatusText: String,
+    onSetPin: (String) -> Unit,
+    onDisableLock: (currentPin: String) -> Boolean,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleLockOnResume: (Boolean) -> Unit,
     onLockNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showSetPasswordForm by remember { mutableStateOf(!hasPassword) }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
-    var disablePassword by remember { mutableStateOf("") }
+    var showSetPinForm by remember { mutableStateOf(!hasPassword || settings.isLegacyPassword) }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var disablePin by remember { mutableStateOf("") }
     var showDisableConfirm by remember { mutableStateOf(false) }
-    var showChars by remember { mutableStateOf(false) }
+    var showDigits by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     ModalBottomSheet(
@@ -617,7 +808,7 @@ fun SecuritySettingsSheet(
                 Column {
                     Text("Security & App Lock", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "Protect Page Bank with a password/PIN or fingerprint",
+                        text = "Protect Pages Bank with a 6-digit PIN or fingerprint",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -652,10 +843,10 @@ fun SecuritySettingsSheet(
                             style = MaterialTheme.typography.titleSmall
                         )
                         Text(
-                            text = if (settings.isLockEnabled) {
-                                "Your saved links require authentication to open."
-                            } else {
-                                "Set a password or PIN below to lock Page Bank."
+                            text = when {
+                                settings.isLegacyPassword -> "Upgrade your old password to a 6-digit number PIN below."
+                                settings.isLockEnabled -> "Your saved links require your 6-digit PIN or fingerprint."
+                                else -> "Set a 6-digit number PIN below to lock Pages Bank."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -684,13 +875,9 @@ fun SecuritySettingsSheet(
                         Icon(Icons.Rounded.Fingerprint, contentDescription = null)
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
-                            Text("Fingerprint / Biometric unlock", style = MaterialTheme.typography.bodyMedium)
+                            Text("Fingerprint unlock", style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                text = if (deviceSupportsBiometric) {
-                                    "Unlock faster with your fingerprint"
-                                } else {
-                                    "No biometric enrolled on this device"
-                                },
+                                text = biometricStatusText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -714,7 +901,7 @@ fun SecuritySettingsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Lock when returning to app", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "Require unlock after switching away from Page Bank",
+                            text = "Require unlock after switching away from Pages Bank",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -741,14 +928,14 @@ fun SecuritySettingsSheet(
                     }
                     OutlinedButton(
                         onClick = {
-                            showSetPasswordForm = !showSetPasswordForm
+                            showSetPinForm = !showSetPinForm
                             showDisableConfirm = false
                             errorText = null
                         },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Change Password")
+                        Text("Change PIN")
                     }
                 }
 
@@ -756,7 +943,7 @@ fun SecuritySettingsSheet(
                 TextButton(
                     onClick = {
                         showDisableConfirm = !showDisableConfirm
-                        showSetPasswordForm = false
+                        showSetPinForm = false
                         errorText = null
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -767,13 +954,18 @@ fun SecuritySettingsSheet(
 
                 if (showDisableConfirm) {
                     OutlinedTextField(
-                        value = disablePassword,
-                        onValueChange = {
-                            disablePassword = it
+                        value = disablePin,
+                        onValueChange = { raw ->
+                            disablePin = if (settings.isLegacyPassword) raw else SecurityManager.filterPinDigits(raw)
                             errorText = null
                         },
-                        label = { Text("Enter current password/PIN to turn off") },
+                        label = {
+                            Text(if (settings.isLegacyPassword) "Enter current password to turn off" else "Enter current 6-digit PIN")
+                        },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = if (settings.isLegacyPassword) KeyboardType.Password else KeyboardType.NumberPassword
+                        ),
                         visualTransformation = PasswordVisualTransformation(),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -789,12 +981,12 @@ fun SecuritySettingsSheet(
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
-                            val ok = onDisableLock(disablePassword)
+                            val ok = onDisableLock(disablePin)
                             if (ok) {
-                                disablePassword = ""
+                                disablePin = ""
                                 showDisableConfirm = false
                             } else {
-                                errorText = "Incorrect password/PIN"
+                                errorText = "Incorrect PIN"
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
@@ -806,31 +998,33 @@ fun SecuritySettingsSheet(
                 }
             }
 
-            if (showSetPasswordForm) {
+            if (showSetPinForm) {
                 if (settings.isLockEnabled) {
                     Spacer(modifier = Modifier.height(8.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(modifier = Modifier.height(12.dp))
                 }
                 Text(
-                    text = if (hasPassword) "Set a new Password / PIN" else "Create a Password / PIN",
+                    text = if (hasPassword && !settings.isLegacyPassword) "Set a new 6-digit PIN" else "Create a 6-digit number PIN",
                     style = MaterialTheme.typography.titleSmall
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
+                    value = newPin,
+                    onValueChange = { raw ->
+                        newPin = SecurityManager.filterPinDigits(raw)
                         errorText = null
                     },
-                    label = { Text("Password or PIN (min 4 characters)") },
+                    label = { Text("6-digit PIN (numbers only)") },
+                    supportingText = { Text("${newPin.length} / ${SecurityManager.PIN_LENGTH} digits") },
                     singleLine = true,
-                    visualTransformation = if (showChars) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = if (showDigits) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { showChars = !showChars }) {
+                        IconButton(onClick = { showDigits = !showDigits }) {
                             Icon(
-                                imageVector = if (showChars) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Show characters"
+                                imageVector = if (showDigits) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = "Show digits"
                             )
                         }
                     },
@@ -839,14 +1033,16 @@ fun SecuritySettingsSheet(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
+                    value = confirmPin,
+                    onValueChange = { raw ->
+                        confirmPin = SecurityManager.filterPinDigits(raw)
                         errorText = null
                     },
-                    label = { Text("Confirm password or PIN") },
+                    label = { Text("Confirm 6-digit PIN") },
+                    supportingText = { Text("${confirmPin.length} / ${SecurityManager.PIN_LENGTH} digits") },
                     singleLine = true,
-                    visualTransformation = if (showChars) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = if (showDigits) VisualTransformation.None else PasswordVisualTransformation(),
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -862,25 +1058,26 @@ fun SecuritySettingsSheet(
                 Button(
                     onClick = {
                         when {
-                            newPassword.trim().length < 4 ->
-                                errorText = "Use at least 4 characters or digits"
-                            newPassword != confirmPassword ->
-                                errorText = "Passwords do not match"
+                            !SecurityManager.isValidPin(newPin) ->
+                                errorText = "PIN must be exactly 6 numbers (0-9)"
+                            newPin != confirmPin ->
+                                errorText = "PINs do not match"
                             else -> {
-                                onSetPassword(newPassword.trim())
-                                newPassword = ""
-                                confirmPassword = ""
-                                showSetPasswordForm = false
+                                onSetPin(newPin)
+                                newPin = ""
+                                confirmPin = ""
+                                showSetPinForm = false
                                 errorText = null
                             }
                         }
                     },
+                    enabled = newPin.length == SecurityManager.PIN_LENGTH && confirmPin.length == SecurityManager.PIN_LENGTH,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                 ) {
-                    Text(if (hasPassword) "Update Password & Keep Lock On" else "Enable App Lock")
+                    Text(if (hasPassword && !settings.isLegacyPassword) "Update 6-digit PIN" else "Enable App Lock")
                 }
             }
         }

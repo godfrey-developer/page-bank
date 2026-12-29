@@ -35,7 +35,7 @@ class BookmarkRepository(
                     url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                     normalizedUrl = UrlExtractor.canonicalKey("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
                     title = "Never Gonna Give You Up (4K Remaster)",
-                    description = "Classic music video saved as a sample YouTube preview in your Page Bank.",
+                    description = "Classic music video saved as a sample YouTube preview in your Pages Bank.",
                     author = "Rick Astley",
                     siteName = "YouTube",
                     contentType = "Video",
@@ -51,7 +51,7 @@ class BookmarkRepository(
                     url = "https://www.tiktok.com/@tiktok/video/7106594312292453675",
                     normalizedUrl = UrlExtractor.canonicalKey("https://www.tiktok.com/@tiktok/video/7106594312292453675"),
                     title = "Quick morning routine & workspace setup ideas",
-                    description = "Sample TikTok bookmark showing how short-form videos are organized inside Page Bank.",
+                    description = "Sample TikTok bookmark showing how short-form videos are organized inside Pages Bank.",
                     author = "@tiktok",
                     siteName = "TikTok",
                     contentType = "Video",
@@ -67,7 +67,7 @@ class BookmarkRepository(
                     url = "https://www.instagram.com/reel/CxExampleReel/",
                     normalizedUrl = UrlExtractor.canonicalKey("https://www.instagram.com/reel/CxExampleReel/"),
                     title = "15-minute creamy garlic pasta reel",
-                    description = "Sample Instagram Reel card — share any real Reel from Instagram to Page Bank to fetch its preview automatically.",
+                    description = "Sample Instagram Reel card — share any real Reel from Instagram to Pages Bank to fetch its preview automatically.",
                     author = "@homekitchen",
                     siteName = "Instagram",
                     contentType = "Reel",
@@ -236,7 +236,7 @@ class BookmarkRepository(
             )
         }
         return JSONObject().apply {
-            put("app", "Page Bank")
+            put("app", "Pages Bank")
             put("version", 1)
             put("bookmarks", array)
         }.toString(2)

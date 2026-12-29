@@ -354,7 +354,7 @@ class MainViewModel(
                     _events.tryEmit(UiEvent.Message(text))
                 }
                 .onFailure {
-                    _events.tryEmit(UiEvent.Message("Invalid Page Bank backup JSON"))
+                    _events.tryEmit(UiEvent.Message("Invalid Pages Bank backup JSON"))
                 }
         }
     }

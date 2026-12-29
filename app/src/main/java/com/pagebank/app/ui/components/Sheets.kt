@@ -122,7 +122,7 @@ fun AddLinkSheet(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (initialIncoming != null) "Save shared link" else "Save to Page Bank",
+                        text = if (initialIncoming != null) "Save shared link" else "Save to Pages Bank",
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
@@ -333,7 +333,7 @@ fun AddLinkSheet(
             ) {
                 Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(19.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Save to Page Bank", style = MaterialTheme.typography.labelLarge)
+                Text("Save to Pages Bank", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -659,7 +659,7 @@ fun ShareBookmarkSheet(
             ) {
                 Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(17.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Send Page Bank direct-save link")
+                Text("Send Pages Bank direct-save link")
             }
         }
     }
@@ -693,7 +693,7 @@ fun VaultToolsSheet(
                 .padding(bottom = 26.dp)
                 .navigationBarsPadding()
         ) {
-            Text("Page Bank Tools", style = MaterialTheme.typography.titleLarge)
+            Text("Pages Bank Tools", style = MaterialTheme.typography.titleLarge)
             Text(
                 text = "$totalCount link(s) stored offline on this device",
                 style = MaterialTheme.typography.bodySmall,
@@ -739,7 +739,7 @@ fun VaultToolsSheet(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "1. Open any video, post, or article.\n" +
-                            "2. Tap Share → More → Page Bank.\n" +
+                            "2. Tap Share → More → Pages Bank.\n" +
                             "3. Links from the same website are grouped & counted automatically at the top.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
@@ -776,7 +776,7 @@ fun VaultToolsSheet(
                 OutlinedTextField(
                     value = importText,
                     onValueChange = { importText = it },
-                    label = { Text("Paste Page Bank JSON") },
+                    label = { Text("Paste Pages Bank JSON") },
                     minLines = 4,
                     maxLines = 8,
                     shape = RoundedCornerShape(14.dp),

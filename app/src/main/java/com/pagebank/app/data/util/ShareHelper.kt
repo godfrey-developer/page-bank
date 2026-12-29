@@ -30,7 +30,7 @@ object ShareHelper {
         }
         append("\n\n")
         append(bookmark.url)
-        append("\n\nShared from Page Bank")
+        append("\n\nShared from Pages Bank")
     }
 
     fun formatCollectionDigest(
@@ -51,7 +51,7 @@ object ShareHelper {
             if (item.note.isNotBlank()) append("   Note: ${item.note.trim()}\n")
             if (index != bookmarks.lastIndex) append("\n")
         }
-        append("\nShared from Page Bank")
+        append("\nShared from Pages Bank")
     }
 
     fun buildPageBankDeepLink(bookmark: BookmarkEntity): String {
@@ -71,11 +71,11 @@ object ShareHelper {
     }
 
     fun formatPageBankUserShare(bookmark: BookmarkEntity): String = buildString {
-        append("Save this link in Page Bank:\n")
+        append("Save this link in Pages Bank:\n")
         append(bookmark.title)
         append("\n\nDirect link: ")
         append(bookmark.url)
-        append("\nOpen in Page Bank: ")
+        append("\nOpen in Pages Bank: ")
         append(buildPageBankDeepLink(bookmark))
     }
 
