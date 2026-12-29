@@ -60,6 +60,7 @@ fun BookmarkRichCard(
     onToggleFavorite: () -> Unit,
     onShareClick: () -> Unit,
     onOpenClick: () -> Unit,
+    onThumbnailError: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -80,7 +81,8 @@ fun BookmarkRichCard(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f),
                 compact = false,
-                isRefreshing = isRefreshing
+                isRefreshing = isRefreshing,
+                onImageLoadError = onThumbnailError
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -239,6 +241,7 @@ fun BookmarkGridCard(
     onCardClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onShareClick: () -> Unit,
+    onThumbnailError: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -258,7 +261,8 @@ fun BookmarkGridCard(
                     .fillMaxWidth()
                     .aspectRatio(1.08f),
                 compact = true,
-                isRefreshing = isRefreshing
+                isRefreshing = isRefreshing,
+                onImageLoadError = onThumbnailError
             )
 
             Spacer(modifier = Modifier.height(8.dp))

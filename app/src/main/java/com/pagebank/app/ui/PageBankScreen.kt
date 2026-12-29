@@ -337,7 +337,8 @@ fun PageBankScreen(
                                         onOpenClick = {
                                             viewModel.markOpened(bookmark)
                                             ShareHelper.openExternalUrl(context, bookmark.url)
-                                        }
+                                        },
+                                        onThumbnailError = { viewModel.autoRefreshExpiredThumbnail(bookmark.id) }
                                     )
                                 }
                             }
@@ -355,7 +356,8 @@ fun PageBankScreen(
                                         isRefreshing = bookmark.id in state.refreshingIds,
                                         onCardClick = { selectedBookmarkId = bookmark.id },
                                         onToggleFavorite = { viewModel.toggleFavorite(bookmark) },
-                                        onShareClick = { shareTargetBookmark = bookmark }
+                                        onShareClick = { shareTargetBookmark = bookmark },
+                                        onThumbnailError = { viewModel.autoRefreshExpiredThumbnail(bookmark.id) }
                                     )
                                 }
                             }

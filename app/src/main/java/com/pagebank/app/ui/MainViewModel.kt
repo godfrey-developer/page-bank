@@ -267,6 +267,18 @@ class MainViewModel(
         }
     }
 
+    private val autoRetriedThumbnailIds = mutableSetOf<Long>()
+
+    fun autoRefreshExpiredThumbnail(bookmarkId: Long) {
+        if (!autoRetriedThumbnailIds.add(bookmarkId)) return
+        if (bookmarkId in refreshingIds.value) return
+        refreshingIds.value = refreshingIds.value + bookmarkId
+        viewModelScope.launch {
+            runCatching { repository.refreshPreview(bookmarkId) }
+            refreshingIds.value = refreshingIds.value - bookmarkId
+        }
+    }
+
     fun refreshPreview(bookmarkId: Long) {
         if (bookmarkId in refreshingIds.value) return
         refreshingIds.value = refreshingIds.value + bookmarkId

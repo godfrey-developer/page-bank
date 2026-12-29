@@ -4,7 +4,7 @@
 
 ## Download & Install (Android 8.0+)
 
-- **Direct APK Download**: [PageBank-v1.1.0-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.1.0-debug.apk)
+- **Direct APK Download**: [PageBank-v1.1.1-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.1.1-debug.apk)
 - **GitHub Download Page**: [View `apk` branch](https://github.com/godfrey-developer/page-bank/tree/apk)
 
 Tap the link on your Android phone, open the downloaded APK, and allow *Install unknown apps* if prompted.

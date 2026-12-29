@@ -120,25 +120,41 @@ fun LinkPreviewMedia(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     showBadges: Boolean = true,
-    isRefreshing: Boolean = false
+    isRefreshing: Boolean = false,
+    onImageLoadError: (() -> Unit)? = null
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val platform = bookmark.platformEnum
     val isVideoLike = platform == LinkPlatform.YOUTUBE ||
         platform == LinkPlatform.TIKTOK ||
         bookmark.contentType.equals("Reel", ignoreCase = true) ||
         bookmark.contentType.equals("Short", ignoreCase = true)
+    val safeThumbUrl = if (bookmark.thumbnailUrl.startsWith("http://", ignoreCase = true)) {
+        "https://" + bookmark.thumbnailUrl.removePrefix("http://").removePrefix("HTTP://")
+    } else {
+        bookmark.thumbnailUrl
+    }
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(if (compact) 16.dp else 18.dp))
             .background(platformGradient(platform))
     ) {
-        if (bookmark.thumbnailUrl.isNotBlank()) {
+        if (safeThumbUrl.isNotBlank()) {
+            val imageRequest = androidx.compose.runtime.remember(safeThumbUrl, context) {
+                coil.request.ImageRequest.Builder(context)
+                    .data(safeThumbUrl)
+                    .crossfade(true)
+                    .build()
+            }
             SubcomposeAsyncImage(
-                model = bookmark.thumbnailUrl,
+                model = imageRequest,
                 contentDescription = bookmark.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onError = {
+                    onImageLoadError?.invoke()
+                },
                 loading = {
                     StylizedPlatformFallback(
                         platform = platform,
@@ -152,7 +168,7 @@ fun LinkPreviewMedia(
                         platform = platform,
                         authorHint = bookmark.author.ifBlank { bookmark.siteName },
                         compact = compact,
-                        showSpinner = false
+                        showSpinner = isRefreshing
                     )
                 }
             )

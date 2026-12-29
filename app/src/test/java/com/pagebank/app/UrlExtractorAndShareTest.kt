@@ -100,4 +100,24 @@ class UrlExtractorAndShareTest {
 
         assertEquals("example.co.tz", UrlExtractor.extractSourceKey("https://news.example.co.tz/article"))
     }
+
+    @Test
+    fun normalizesImageUrlsForAndroidLoading() {
+        assertEquals(
+            "https://cdn.example.com/pic.jpg",
+            com.pagebank.app.data.remote.LinkPreviewFetcher.normalizeImageUrl("//cdn.example.com/pic.jpg", "https://example.com/post")
+        )
+        assertEquals(
+            "https://example.com/images/thumb.png",
+            com.pagebank.app.data.remote.LinkPreviewFetcher.normalizeImageUrl("/images/thumb.png", "https://example.com/blog/123")
+        )
+        assertEquals(
+            "https://insecure.example.com/cover.jpg",
+            com.pagebank.app.data.remote.LinkPreviewFetcher.normalizeImageUrl("http://insecure.example.com/cover.jpg", "https://insecure.example.com/")
+        )
+        assertEquals(
+            "",
+            com.pagebank.app.data.remote.LinkPreviewFetcher.normalizeImageUrl("data:image/png;base64,abc", "https://example.com/")
+        )
+    }
 }

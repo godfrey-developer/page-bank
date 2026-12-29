@@ -208,6 +208,9 @@ class MainActivity : FragmentActivity() {
                             )
                         )
                     }
+                    intent.action = Intent.ACTION_MAIN
+                    intent.removeExtra(Intent.EXTRA_TEXT)
+                    intent.removeExtra(Intent.EXTRA_SUBJECT)
                 }
             }
 
@@ -227,6 +230,8 @@ class MainActivity : FragmentActivity() {
                             )
                         )
                     }
+                    intent.action = Intent.ACTION_MAIN
+                    intent.data = null
                 }
             }
         }
