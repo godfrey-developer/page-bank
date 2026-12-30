@@ -148,4 +148,48 @@ class UrlExtractorAndShareTest {
         }
         assertTrue("QR code should contain dark modules", darkPixels > 500)
     }
+
+    @Test
+    fun verifiesAutoLockGraceTimerLogic() {
+        val base = 1_000_000L
+        // Immediate lock (delay = 0)
+        assertTrue(
+            com.pagebank.app.data.security.SecurityManager.shouldRelock(
+                lockEnabled = true, lockOnResume = true, delayMinutes = 0, lastBackgroundAtMs = base, nowMs = base + 500L
+            )
+        )
+        // Within 5-minute grace window -> stay unlocked
+        assertTrue(
+            !com.pagebank.app.data.security.SecurityManager.shouldRelock(
+                lockEnabled = true, lockOnResume = true, delayMinutes = 5, lastBackgroundAtMs = base, nowMs = base + 4 * 60_000L
+            )
+        )
+        // Past 5-minute grace window -> relock
+        assertTrue(
+            com.pagebank.app.data.security.SecurityManager.shouldRelock(
+                lockEnabled = true, lockOnResume = true, delayMinutes = 5, lastBackgroundAtMs = base, nowMs = base + 5 * 60_000L + 1
+            )
+        )
+        // Disabled lock -> never relock
+        assertTrue(
+            !com.pagebank.app.data.security.SecurityManager.shouldRelock(
+                lockEnabled = false, lockOnResume = true, delayMinutes = 0, lastBackgroundAtMs = base, nowMs = base + 999_999L
+            )
+        )
+    }
+
+    @Test
+    fun parsesScannedQrPayloads() {
+        val deepLink = "pagebank://save?url=https%3A%2F%2Fyoutu.be%2FdQw4w9WgXcQ&title=Music+Video&note=Watch+later&collection=Favorites"
+        val parsedDeep = com.pagebank.app.data.util.QrCodeGenerator.parseScannedPayload(deepLink)
+        assertEquals("https://youtu.be/dQw4w9WgXcQ", parsedDeep?.url)
+        assertEquals("Music Video", parsedDeep?.suggestedTitle)
+        assertEquals("Watch later", parsedDeep?.suggestedNote)
+        assertEquals("Favorites", parsedDeep?.suggestedCollection)
+
+        val direct = com.pagebank.app.data.util.QrCodeGenerator.parseScannedPayload("https://www.tiktok.com/@chef/video/123")
+        assertEquals("https://www.tiktok.com/@chef/video/123", direct?.url)
+
+        assertNull(com.pagebank.app.data.util.QrCodeGenerator.parseScannedPayload("just plain text without a url"))
+    }
 }

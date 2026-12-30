@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Tune
@@ -59,6 +60,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -71,6 +73,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,6 +98,7 @@ import com.pagebank.app.ui.components.BookmarkRichCard
 import com.pagebank.app.ui.components.HowToUseSheet
 import com.pagebank.app.ui.components.PageBankLogoMark
 import com.pagebank.app.ui.components.QrCodeSheet
+import com.pagebank.app.ui.components.QrScannerSheet
 import com.pagebank.app.ui.components.SecuritySettingsSheet
 import com.pagebank.app.ui.components.ShareBookmarkSheet
 import com.pagebank.app.ui.components.StylizedPlatformFallback
@@ -102,6 +106,7 @@ import com.pagebank.app.ui.components.VaultToolsSheet
 import com.pagebank.app.ui.components.platformBadgeColor
 import com.pagebank.app.ui.components.platformIcon
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 @Composable
 fun PageBankScreen(
@@ -116,9 +121,12 @@ fun PageBankScreen(
     onDisableLock: (String) -> Boolean,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleLockOnResume: (Boolean) -> Unit,
+    onSetLockDelayMinutes: (Int) -> Unit,
+    onToggleHideInRecents: (Boolean) -> Unit,
     onLockNow: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -126,6 +134,7 @@ fun PageBankScreen(
     var showToolsSheet by remember { mutableStateOf(false) }
     var showSecuritySheet by remember { mutableStateOf(false) }
     var showHowToUseSheet by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
     var selectedBookmarkId by remember { mutableStateOf<Long?>(null) }
     var shareTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
     var qrTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
@@ -175,14 +184,27 @@ fun PageBankScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddSheet = true },
-                icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                text = { Text("Save Link") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp)
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SmallFloatingActionButton(
+                    onClick = { showQrScanner = true },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR code")
+                }
+                ExtendedFloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                    text = { Text("Save Link") },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = RoundedCornerShape(18.dp)
+                )
+            }
         },
         bottomBar = {
             NavigationBar(
@@ -444,7 +466,28 @@ fun PageBankScreen(
         QrCodeSheet(
             bookmark = target,
             onDismiss = { qrTargetBookmark = null },
-            onCopyLink = { qrTargetBookmark = null }
+            onSavedToGallery = { message ->
+                qrTargetBookmark = null
+                scope.launch { snackbarHostState.showSnackbar(message) }
+            },
+            onCopyLink = {
+                qrTargetBookmark = null
+                scope.launch { snackbarHostState.showSnackbar("Link copied to clipboard") }
+            }
+        )
+    }
+
+    if (showQrScanner) {
+        QrScannerSheet(
+            onDismiss = { showQrScanner = false },
+            onLinkScanned = { scanned ->
+                showQrScanner = false
+                viewModel.setPendingIncomingLink(scanned)
+                showAddSheet = true
+            },
+            onError = { msg ->
+                scope.launch { snackbarHostState.showSnackbar(msg) }
+            }
         )
     }
 
@@ -482,6 +525,8 @@ fun PageBankScreen(
             onDisableLock = onDisableLock,
             onToggleBiometric = onToggleBiometric,
             onToggleLockOnResume = onToggleLockOnResume,
+            onSetLockDelayMinutes = onSetLockDelayMinutes,
+            onToggleHideInRecents = onToggleHideInRecents,
             onLockNow = {
                 showSecuritySheet = false
                 onLockNow()

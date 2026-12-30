@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -802,6 +803,8 @@ fun SecuritySettingsSheet(
     onDisableLock: (currentPin: String) -> Boolean,
     onToggleBiometric: (Boolean) -> Unit,
     onToggleLockOnResume: (Boolean) -> Unit,
+    onSetLockDelayMinutes: (Int) -> Unit,
+    onToggleHideInRecents: (Boolean) -> Unit,
     onLockNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -938,6 +941,53 @@ fun SecuritySettingsSheet(
                     Switch(
                         checked = settings.lockOnResume,
                         onCheckedChange = onToggleLockOnResume
+                    )
+                }
+
+                if (settings.lockOnResume) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Auto-lock delay",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecurityManager.LOCK_DELAY_OPTIONS.forEach { minutes ->
+                            val label = if (minutes == 0) "Now" else "${minutes}m"
+                            FilterChip(
+                                selected = settings.lockDelayMinutes == minutes,
+                                onClick = { onSetLockDelayMinutes(minutes) },
+                                label = { Text(label, maxLines = 1) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleHideInRecents(!settings.hideInRecents) }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Hide screen in Recents & screenshots", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "Blanks app preview on the task page when locked",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = settings.hideInRecents,
+                        onCheckedChange = onToggleHideInRecents
                     )
                 }
 

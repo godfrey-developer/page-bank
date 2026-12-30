@@ -246,4 +246,175 @@ object QrCodeGenerator {
         }
         context.startActivity(chooser)
     }
+
+    /**
+     * Saves the branded QR card PNG into Pictures/Pages Bank using MediaStore (no storage
+     * permission needed on Android 10+).
+     */
+    fun saveQrCardToGallery(
+        context: Context,
+        bookmark: BookmarkEntity,
+        qrContent: String,
+        isDirectSaveLink: Boolean = false
+    ): Result<String> = runCatching {
+        val cardBitmap = generateShareableQrCardBitmap(bookmark, qrContent, isDirectSaveLink)
+        val safeName = bookmark.title
+            .replace(Regex("[^A-Za-z0-9]+"), "_")
+            .trim('_')
+            .take(28)
+            .ifBlank { "link_${bookmark.id}" }
+        val fileName = "PagesBank_${safeName}_${System.currentTimeMillis() % 10000}.png"
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(
+                    android.provider.MediaStore.Images.Media.RELATIVE_PATH,
+                    "${android.os.Environment.DIRECTORY_PICTURES}/Pages Bank"
+                )
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val uri = resolver.insert(
+                android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values
+            ) ?: error("Could not create Gallery entry")
+
+            try {
+                resolver.openOutputStream(uri)?.use { out ->
+                    check(cardBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                        "Failed to write QR image"
+                    }
+                } ?: error("Could not open Gallery output stream")
+
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+            "Saved to Pictures/Pages Bank"
+        } else {
+            @Suppress("DEPRECATION")
+            val dir = File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES),
+                "Pages Bank"
+            ).apply { mkdirs() }
+            val outFile = File(dir, fileName)
+            FileOutputStream(outFile).use { out ->
+                check(cardBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) {
+                    "Failed to write QR image"
+                }
+            }
+            android.media.MediaScannerConnection.scanFile(
+                context,
+                arrayOf(outFile.absolutePath),
+                arrayOf("image/png"),
+                null
+            )
+            "Saved to Pictures/Pages Bank"
+        }
+    }
+
+    /**
+     * Decodes a QR code string from a camera Y-plane luminance buffer.
+     */
+    fun decodeQrFromYPlane(
+        yBytes: ByteArray,
+        width: Int,
+        height: Int
+    ): String? {
+        val source = com.google.zxing.PlanarYUVLuminanceSource(
+            yBytes,
+            width,
+            height,
+            0,
+            0,
+            width,
+            height,
+            false
+        )
+        return decodeBinaryBitmap(
+            com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+        )
+    }
+
+    /**
+     * Decodes a QR code string from a gallery image Bitmap.
+     */
+    fun decodeQrFromBitmap(bitmap: Bitmap): String? {
+        val scaled = if (bitmap.width > 1200 || bitmap.height > 1200) {
+            val ratio = minOf(1200f / bitmap.width, 1200f / bitmap.height)
+            Bitmap.createScaledBitmap(
+                bitmap,
+                (bitmap.width * ratio).toInt().coerceAtLeast(1),
+                (bitmap.height * ratio).toInt().coerceAtLeast(1),
+                true
+            )
+        } else {
+            bitmap
+        }
+        val pixels = IntArray(scaled.width * scaled.height)
+        scaled.getPixels(pixels, 0, scaled.width, 0, 0, scaled.width, scaled.height)
+        val source = com.google.zxing.RGBLuminanceSource(scaled.width, scaled.height, pixels)
+        return decodeBinaryBitmap(
+            com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+        ) ?: decodeBinaryBitmap(
+            com.google.zxing.BinaryBitmap(com.google.zxing.common.GlobalHistogramBinarizer(source))
+        )
+    }
+
+    private fun decodeBinaryBitmap(binaryBitmap: com.google.zxing.BinaryBitmap): String? {
+        val reader = com.google.zxing.MultiFormatReader().apply {
+            setHints(
+                mapOf(
+                    com.google.zxing.DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                    com.google.zxing.DecodeHintType.TRY_HARDER to true,
+                    com.google.zxing.DecodeHintType.CHARACTER_SET to "UTF-8"
+                )
+            )
+        }
+        return runCatching { reader.decode(binaryBitmap).text }.getOrNull()
+    }
+
+    /**
+     * Parses either a `pagebank://save?...` deep link or any standard web URL from a QR scan.
+     */
+    fun parseScannedPayload(raw: String): com.pagebank.app.ui.PendingIncomingLink? {
+        val trimmed = raw.trim()
+        if (trimmed.isBlank()) return null
+
+        if (trimmed.startsWith("pagebank://save", ignoreCase = true)) {
+            return runCatching {
+                val uri = java.net.URI(trimmed)
+                val params = uri.rawQuery.orEmpty()
+                    .split("&")
+                    .mapNotNull { pair ->
+                        val idx = pair.indexOf('=')
+                        if (idx <= 0) null
+                        else {
+                            val k = java.net.URLDecoder.decode(pair.substring(0, idx), "UTF-8")
+                            val v = java.net.URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+                            k to v
+                        }
+                    }
+                    .toMap()
+                val targetUrl = params["url"]?.let { UrlExtractor.normalizeInputUrl(it) } ?: return@runCatching null
+                com.pagebank.app.ui.PendingIncomingLink(
+                    url = targetUrl,
+                    suggestedTitle = params["title"].orEmpty(),
+                    suggestedNote = params["note"].orEmpty(),
+                    suggestedCollection = params["collection"]?.takeIf { it.isNotBlank() }
+                        ?: com.pagebank.app.data.model.DefaultCollections.WATCH_LATER
+                )
+            }.getOrNull()
+        }
+
+        val normalized = UrlExtractor.extractUrl(trimmed) ?: UrlExtractor.normalizeInputUrl(trimmed)
+        return normalized?.let {
+            com.pagebank.app.ui.PendingIncomingLink(url = it)
+        }
+    }
 }

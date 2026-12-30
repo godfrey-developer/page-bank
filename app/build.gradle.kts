@@ -13,8 +13,8 @@ android {
         applicationId = "com.pagebank.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.1.3"
+        versionCode = 6
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -92,8 +92,13 @@ dependencies {
     // Async image loading
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // QR code / barcode generation
+    // QR code / barcode generation & scanning
     implementation("com.google.zxing:core:3.5.3")
+    val cameraXVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraXVersion")
+    implementation("androidx.camera:camera-camera2:$cameraXVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

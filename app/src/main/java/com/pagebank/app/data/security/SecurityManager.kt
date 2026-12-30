@@ -13,6 +13,8 @@ data class SecuritySettings(
     val isLockEnabled: Boolean = false,
     val isBiometricEnabled: Boolean = false,
     val lockOnResume: Boolean = true,
+    val lockDelayMinutes: Int = 0,
+    val hideInRecents: Boolean = true,
     val hasSeenInstructions: Boolean = false,
     val isLegacyPassword: Boolean = false
 )
@@ -28,6 +30,8 @@ class SecurityManager(context: Context) {
             isLockEnabled = prefs.getBoolean(KEY_LOCK_ENABLED, false) && hasSecret,
             isBiometricEnabled = prefs.getBoolean(KEY_BIOMETRIC_ENABLED, false),
             lockOnResume = prefs.getBoolean(KEY_LOCK_ON_RESUME, true),
+            lockDelayMinutes = prefs.getInt(KEY_LOCK_DELAY_MINUTES, 0),
+            hideInRecents = prefs.getBoolean(KEY_HIDE_IN_RECENTS, true),
             hasSeenInstructions = prefs.getBoolean(KEY_SEEN_INSTRUCTIONS, false),
             isLegacyPassword = hasSecret && !isSixDigit
         )
@@ -68,6 +72,7 @@ class SecurityManager(context: Context) {
             .putBoolean(KEY_PIN_IS_SIX_DIGIT, false)
             .remove(KEY_PASSWORD_HASH)
             .remove(KEY_PASSWORD_SALT)
+            .remove(KEY_LAST_BACKGROUND_AT)
             .apply()
     }
 
@@ -77,6 +82,25 @@ class SecurityManager(context: Context) {
 
     fun setLockOnResume(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_LOCK_ON_RESUME, enabled).apply()
+    }
+
+    fun setLockDelayMinutes(minutes: Int) {
+        prefs.edit().putInt(KEY_LOCK_DELAY_MINUTES, minutes.coerceAtLeast(0)).apply()
+    }
+
+    fun setHideInRecents(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_HIDE_IN_RECENTS, enabled).apply()
+    }
+
+    fun recordBackgroundTimestamp(timestampMs: Long) {
+        prefs.edit().putLong(KEY_LAST_BACKGROUND_AT, timestampMs).apply()
+    }
+
+    fun getLastBackgroundTimestamp(): Long =
+        prefs.getLong(KEY_LAST_BACKGROUND_AT, 0L)
+
+    fun clearBackgroundTimestamp() {
+        prefs.edit().remove(KEY_LAST_BACKGROUND_AT).apply()
     }
 
     fun markInstructionsSeen() {
@@ -179,10 +203,15 @@ class SecurityManager(context: Context) {
 
     companion object {
         const val PIN_LENGTH = 6
+        val LOCK_DELAY_OPTIONS = listOf(0, 1, 5, 15)
+
         private const val PREFS_NAME = "page_bank_security"
         private const val KEY_LOCK_ENABLED = "lock_enabled"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
         private const val KEY_LOCK_ON_RESUME = "lock_on_resume"
+        private const val KEY_LOCK_DELAY_MINUTES = "lock_delay_minutes"
+        private const val KEY_HIDE_IN_RECENTS = "hide_in_recents"
+        private const val KEY_LAST_BACKGROUND_AT = "last_background_at"
         private const val KEY_PASSWORD_HASH = "password_hash"
         private const val KEY_PASSWORD_SALT = "password_salt"
         private const val KEY_PIN_IS_SIX_DIGIT = "pin_is_six_digit_v2"
@@ -193,5 +222,19 @@ class SecurityManager(context: Context) {
 
         fun filterPinDigits(input: String): String =
             input.filter { it.isDigit() }.take(PIN_LENGTH)
+
+        fun shouldRelock(
+            lockEnabled: Boolean,
+            lockOnResume: Boolean,
+            delayMinutes: Int,
+            lastBackgroundAtMs: Long,
+            nowMs: Long
+        ): Boolean {
+            if (!lockEnabled || !lockOnResume) return false
+            if (lastBackgroundAtMs <= 0L) return false
+            if (delayMinutes <= 0) return true
+            val elapsedMs = (nowMs - lastBackgroundAtMs).coerceAtLeast(0L)
+            return elapsedMs >= delayMinutes * 60_000L
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.pagebank.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -143,9 +144,18 @@ class MainActivity : FragmentActivity() {
                                     securityManager.setLockOnResume(enabled)
                                     refreshSecurityState()
                                 },
+                                onSetLockDelayMinutes = { minutes ->
+                                    securityManager.setLockDelayMinutes(minutes)
+                                    refreshSecurityState()
+                                },
+                                onToggleHideInRecents = { enabled ->
+                                    securityManager.setHideInRecents(enabled)
+                                    refreshSecurityState()
+                                },
                                 onLockNow = {
                                     if (securitySettings.isLockEnabled) {
                                         securityManager.cancelActivePrompt()
+                                        securityManager.clearBackgroundTimestamp()
                                         biometricPromptInFlight = false
                                         lockError = null
                                         isUnlocked = false
@@ -159,10 +169,34 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (::securityManager.isInitialized) {
+            val lastBg = securityManager.getLastBackgroundTimestamp()
+            if (isUnlocked && SecurityManager.shouldRelock(
+                    lockEnabled = securitySettings.isLockEnabled,
+                    lockOnResume = securitySettings.lockOnResume,
+                    delayMinutes = securitySettings.lockDelayMinutes,
+                    lastBackgroundAtMs = lastBg,
+                    nowMs = System.currentTimeMillis()
+                )
+            ) {
+                isUnlocked = false
+                lockError = null
+            }
+            securityManager.clearBackgroundTimestamp()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
-        if (!biometricPromptInFlight && securitySettings.isLockEnabled && securitySettings.lockOnResume) {
-            isUnlocked = false
+        if (!biometricPromptInFlight && securitySettings.isLockEnabled && securitySettings.lockOnResume && isUnlocked) {
+            if (securitySettings.lockDelayMinutes <= 0) {
+                isUnlocked = false
+                securityManager.clearBackgroundTimestamp()
+            } else {
+                securityManager.recordBackgroundTimestamp(System.currentTimeMillis())
+            }
         }
     }
 
@@ -191,6 +225,11 @@ class MainActivity : FragmentActivity() {
         hasPassword = securityManager.hasPasswordSet()
         deviceSupportsBiometric = securityManager.canUseBiometrics(this)
         biometricStatusText = securityManager.getBiometricStatusText(this)
+        if (securitySettings.isLockEnabled && securitySettings.hideInRecents) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun triggerBiometricUnlock() {

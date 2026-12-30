@@ -1,5 +1,10 @@
 package com.pagebank.app.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -33,6 +39,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.pagebank.app.data.model.BookmarkEntity
 import com.pagebank.app.data.util.QrCodeGenerator
 import com.pagebank.app.data.util.ShareHelper
@@ -63,6 +71,7 @@ import kotlinx.coroutines.withContext
 fun QrCodeSheet(
     bookmark: BookmarkEntity,
     onDismiss: () -> Unit,
+    onSavedToGallery: (String) -> Unit,
     onCopyLink: () -> Unit
 ) {
     val context = LocalContext.current
@@ -71,6 +80,7 @@ fun QrCodeSheet(
 
     var useDirectSaveMode by remember(bookmark.id) { mutableStateOf(false) }
     var isSharingImage by remember { mutableStateOf(false) }
+    var isSavingGallery by remember { mutableStateOf(false) }
 
     val qrContent = remember(bookmark, useDirectSaveMode) {
         if (useDirectSaveMode) ShareHelper.buildPageBankDeepLink(bookmark) else bookmark.url
@@ -79,6 +89,34 @@ fun QrCodeSheet(
     val qrBitmap by produceState<android.graphics.Bitmap?>(initialValue = null, qrContent) {
         value = withContext(Dispatchers.Default) {
             runCatching { QrCodeGenerator.generateQrBitmap(qrContent, sizePx = 760) }.getOrNull()
+        }
+    }
+
+    fun performSaveToGallery() {
+        if (isSavingGallery) return
+        isSavingGallery = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                QrCodeGenerator.saveQrCardToGallery(
+                    context = context,
+                    bookmark = bookmark,
+                    qrContent = qrContent,
+                    isDirectSaveLink = useDirectSaveMode
+                )
+            }
+            isSavingGallery = false
+            result.onSuccess { msg -> onSavedToGallery(msg) }
+                .onFailure { err -> onSavedToGallery(err.message ?: "Could not save QR image") }
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            performSaveToGallery()
+        } else {
+            onSavedToGallery("Storage permission needed to save on Android 8–9")
         }
     }
 
@@ -110,7 +148,7 @@ fun QrCodeSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("QR Code", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        text = "Show to scan or share as a PNG image",
+                        text = "Show to scan, save to Gallery, or share as PNG",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -139,7 +177,6 @@ fun QrCodeSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // High-contrast bright white card for instant camera scanning in light or dark mode
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = Color.White,
@@ -264,6 +301,34 @@ fun QrCodeSheet(
             ) {
                 OutlinedButton(
                     onClick = {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        } else {
+                            performSaveToGallery()
+                        }
+                    },
+                    enabled = !isSavingGallery && qrBitmap != null,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                ) {
+                    if (isSavingGallery) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(17.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Save to Gallery", maxLines = 1)
+                }
+
+                OutlinedButton(
+                    onClick = {
                         ShareHelper.copyToClipboard(context, bookmark.title, qrContent)
                         onCopyLink()
                     },
@@ -276,15 +341,11 @@ fun QrCodeSheet(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Copy Link", maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onDismiss,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                ) {
-                    Text("Done", maxLines = 1)
-                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            TextButton(onClick = onDismiss) {
+                Text("Done")
             }
         }
     }
