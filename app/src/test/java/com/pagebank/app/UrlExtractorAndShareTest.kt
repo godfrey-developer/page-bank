@@ -192,4 +192,29 @@ class UrlExtractorAndShareTest {
 
         assertNull(com.pagebank.app.data.util.QrCodeGenerator.parseScannedPayload("just plain text without a url"))
     }
+
+    @Test
+    fun extractsUrlsFromOcrTextWithRepairsAndFiltering() {
+        val sampleOcr = """
+            Follow our recipe! Hello world. Next line.
+            Email us at hello@example.com for questions.
+            Watch now: https : //www.youtube . com/watch?v=dQw4w9WgXcQ
+            Also check youtu.be/abc12345 and tiktok.com/@chef/video/987
+            Visit instagram . com/reel/C8xYz/ today.
+            Duplicate: HTTPS://youtube.com/watch?v=dQw4w9WgXcQ&si=tracking
+            Local news: daily.co.tz/story/123
+        """.trimIndent()
+
+        val found = UrlExtractor.extractUrlsFromOcrText(sampleOcr)
+        assertTrue(found.contains("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertTrue(found.contains("https://youtu.be/abc12345"))
+        assertTrue(found.contains("https://tiktok.com/@chef/video/987"))
+        assertTrue(found.contains("https://instagram.com/reel/C8xYz/"))
+        assertTrue(found.contains("https://daily.co.tz/story/123"))
+        // Should not treat prose or email addresses as URLs
+        assertTrue(found.none { it.contains("world.next", ignoreCase = true) })
+        assertTrue(found.none { it.contains("hello@example.com", ignoreCase = true) })
+        // Duplicate YouTube watch URL should be deduplicated
+        assertEquals(1, found.count { it.contains("dQw4w9WgXcQ") })
+    }
 }

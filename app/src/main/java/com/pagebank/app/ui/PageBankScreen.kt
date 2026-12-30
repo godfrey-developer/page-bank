@@ -99,6 +99,7 @@ import com.pagebank.app.ui.components.HowToUseSheet
 import com.pagebank.app.ui.components.PageBankLogoMark
 import com.pagebank.app.ui.components.QrCodeSheet
 import com.pagebank.app.ui.components.QrScannerSheet
+import com.pagebank.app.ui.components.ScanMode
 import com.pagebank.app.ui.components.SecuritySettingsSheet
 import com.pagebank.app.ui.components.ShareBookmarkSheet
 import com.pagebank.app.ui.components.StylizedPlatformFallback
@@ -135,6 +136,7 @@ fun PageBankScreen(
     var showSecuritySheet by remember { mutableStateOf(false) }
     var showHowToUseSheet by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
+    var scannerInitialMode by remember { mutableStateOf(ScanMode.QR) }
     var selectedBookmarkId by remember { mutableStateOf<Long?>(null) }
     var shareTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
     var qrTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
@@ -189,7 +191,10 @@ fun PageBankScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 SmallFloatingActionButton(
-                    onClick = { showQrScanner = true },
+                    onClick = {
+                        scannerInitialMode = ScanMode.QR
+                        showQrScanner = true
+                    },
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     shape = RoundedCornerShape(16.dp)
@@ -402,6 +407,11 @@ fun PageBankScreen(
                 showAddSheet = false
                 viewModel.setPendingIncomingLink(null)
             },
+            onScanTextLinkClick = {
+                showAddSheet = false
+                scannerInitialMode = ScanMode.TEXT_LINK
+                showQrScanner = true
+            },
             onSave = { url, collection, note, title, fav ->
                 viewModel.saveLink(
                     url = url,
@@ -479,6 +489,7 @@ fun PageBankScreen(
 
     if (showQrScanner) {
         QrScannerSheet(
+            initialMode = scannerInitialMode,
             onDismiss = { showQrScanner = false },
             onLinkScanned = { scanned ->
                 showQrScanner = false

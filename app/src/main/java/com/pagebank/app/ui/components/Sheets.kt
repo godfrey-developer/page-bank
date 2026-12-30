@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Link
@@ -73,6 +74,7 @@ fun AddLinkSheet(
     availableCollections: List<String>,
     initialIncoming: PendingIncomingLink? = null,
     onDismiss: () -> Unit,
+    onScanTextLinkClick: (() -> Unit)? = null,
     onSave: (url: String, collection: String, note: String, title: String?, isFavorite: Boolean) -> Unit
 ) {
     val context = LocalContext.current
@@ -183,9 +185,20 @@ fun AddLinkSheet(
                     urlText = it
                     errorText = null
                 },
-                label = { Text("Paste video or post link") },
+                label = { Text("Paste or scan video / post link") },
                 placeholder = { Text("https://youtube.com/... or tiktok.com/...") },
                 leadingIcon = { Icon(Icons.Rounded.Link, contentDescription = null) },
+                trailingIcon = if (onScanTextLinkClick != null) {
+                    {
+                        IconButton(onClick = onScanTextLinkClick) {
+                            Icon(
+                                imageVector = Icons.Rounded.DocumentScanner,
+                                contentDescription = "Scan text link with camera",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                } else null,
                 isError = errorText != null,
                 supportingText = errorText?.let { err -> { Text(err) } },
                 singleLine = true,

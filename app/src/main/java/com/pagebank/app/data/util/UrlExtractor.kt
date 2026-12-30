@@ -15,7 +15,7 @@ object UrlExtractor {
     fun extractUrl(rawText: String?): String? {
         if (rawText.isNullOrBlank()) return null
         val match = urlRegex.find(rawText.trim()) ?: return null
-        var candidate = match.value.trimEnd(*trailingPunctuation)
+        val candidate = match.value.trimEnd(*trailingPunctuation)
         if (!candidate.startsWith("http://", ignoreCase = true) &&
             !candidate.startsWith("https://", ignoreCase = true)
         ) {
@@ -25,6 +25,67 @@ object UrlExtractor {
             val uri = URI(candidate)
             if (uri.host.isNullOrBlank()) null else candidate
         }.getOrNull()
+    }
+
+    private val ocrDomainRegex = Regex(
+        """(?<![@\w])(?:https?://|www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*\.(?:com|org|net|edu|gov|io|co|ai|app|dev|me|tv|be|ly|gg|to|uk|tz|ke|za|ng|in|de|fr|jp|au|br|ca|us|info|news|blog|shop|site|online|tech|link|bio|fm|yt)(?:\.[a-zA-Z]{2})?(?:/[^\s<>"'\)\]]*)?""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /**
+     * Extracts unique, normalized HTTP/HTTPS URLs from camera OCR output, repairing
+     * minor OCR spacing glitches around scheme separators and dots.
+     */
+    fun extractUrlsFromOcrText(rawText: String?): List<String> {
+        if (rawText.isNullOrBlank()) return emptyList()
+        val repaired = rawText
+            .replace('\u2014', '-')
+            .replace('\u2013', '-')
+            .replace(Regex("""(?i)\b(https?)\s*:\s*/\s*/\s*"""), "$1://")
+            .replace(Regex("""(?i)\b(www)\s*\.\s*"""), "$1.")
+            .replace(
+                Regex("""(?i)(?<=[a-z0-9-])\s*\.\s*(?=(?:com|org|net|edu|gov|io|co|ai|app|dev|me|tv|be|ly|gg|to|uk|tz|ke|za|ng|in|de|fr|jp|au|br|ca|us|info|news|blog|shop|site|online|tech|link|bio|fm|yt)(?:/|\b))"""),
+                "."
+            )
+
+        val results = LinkedHashMap<String, String>()
+        for (match in ocrDomainRegex.findAll(repaired)) {
+            val raw = match.value.trimEnd(*trailingPunctuation)
+            if (raw.length < 5) continue
+            // Skip plain emails (already excluded by lookbehind, double-check local@domain)
+            val start = match.range.first
+            if (start > 0 && repaired[start - 1] == '@') continue
+
+            val withScheme = if (raw.startsWith("http://", ignoreCase = true) ||
+                raw.startsWith("https://", ignoreCase = true)
+            ) {
+                raw
+            } else {
+                "https://$raw"
+            }
+
+            val validated = runCatching {
+                val uri = URI(withScheme)
+                val host = uri.host?.lowercase().orEmpty()
+                if (host.isBlank() || !host.contains('.') || host.startsWith('.') || host.endsWith('.')) {
+                    null
+                } else {
+                    // Normalize only the scheme prefix to lowercase while preserving path/query case
+                    val schemeEnd = withScheme.indexOf("://")
+                    if (schemeEnd > 0) {
+                        withScheme.substring(0, schemeEnd).lowercase() + withScheme.substring(schemeEnd)
+                    } else {
+                        withScheme
+                    }
+                }
+            }.getOrNull() ?: continue
+
+            val dedupeKey = canonicalKey(validated)
+            if (dedupeKey !in results) {
+                results[dedupeKey] = validated
+            }
+        }
+        return results.values.toList()
     }
 
     /**
