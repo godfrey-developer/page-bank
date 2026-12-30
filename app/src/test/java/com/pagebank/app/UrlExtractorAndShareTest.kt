@@ -131,4 +131,21 @@ class UrlExtractorAndShareTest {
         assertTrue(!com.pagebank.app.data.security.SecurityManager.isValidPin("abcdef"))
         assertEquals("481516", com.pagebank.app.data.security.SecurityManager.filterPinDigits("48a1-5!169"))
     }
+
+    @Test
+    fun encodesScannableQrMatrixForLinks() {
+        val matrix = com.pagebank.app.data.util.QrCodeGenerator.encodeQrMatrix(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            size = 256
+        )
+        assertEquals(256, matrix.width)
+        assertEquals(256, matrix.height)
+        var darkPixels = 0
+        for (y in 0 until matrix.height) {
+            for (x in 0 until matrix.width) {
+                if (matrix.get(x, y)) darkPixels++
+            }
+        }
+        assertTrue("QR code should contain dark modules", darkPixels > 500)
+    }
 }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Upload
@@ -349,6 +350,7 @@ fun BookmarkDetailSheet(
     onSaveChanges: (title: String, note: String, collection: String, isFavorite: Boolean) -> Unit,
     onRefreshPreview: () -> Unit,
     onShareClick: () -> Unit,
+    onQrClick: () -> Unit,
     onOpenClick: () -> Unit,
     onCopyUrl: () -> Unit,
     onDelete: () -> Unit
@@ -386,29 +388,34 @@ fun BookmarkDetailSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = onOpenClick,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Open")
+                    Text("Open", maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = onShareClick,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Share")
+                    Text("Share", maxLines = 1)
+                }
+                IconButton(onClick = onQrClick, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Rounded.QrCode2, contentDescription = "Show QR code")
                 }
                 IconButton(
                     onClick = onRefreshPreview,
-                    enabled = !isRefreshing
+                    enabled = !isRefreshing,
+                    modifier = Modifier.size(40.dp)
                 ) {
                     if (isRefreshing) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -416,7 +423,7 @@ fun BookmarkDetailSheet(
                         Icon(Icons.Rounded.Refresh, contentDescription = "Refresh preview")
                     }
                 }
-                IconButton(onClick = onCopyUrl) {
+                IconButton(onClick = onCopyUrl, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy link")
                 }
             }
@@ -542,7 +549,8 @@ fun ShareBookmarkSheet(
     bookmark: BookmarkEntity,
     onDismiss: () -> Unit,
     onShareViaSheet: (String) -> Unit,
-    onCopyMessage: (String) -> Unit
+    onCopyMessage: (String) -> Unit,
+    onShowQrClick: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var includeNote by remember(bookmark.id) { mutableStateOf(bookmark.note.isNotBlank()) }
@@ -622,6 +630,20 @@ fun ShareBookmarkSheet(
                 Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Share message & link")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = onShowQrClick,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Icon(Icons.Rounded.QrCode2, contentDescription = null, modifier = Modifier.size(19.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Show / Share QR Code")
             }
 
             Spacer(modifier = Modifier.height(8.dp))

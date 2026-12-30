@@ -94,6 +94,7 @@ import com.pagebank.app.ui.components.BookmarkGridCard
 import com.pagebank.app.ui.components.BookmarkRichCard
 import com.pagebank.app.ui.components.HowToUseSheet
 import com.pagebank.app.ui.components.PageBankLogoMark
+import com.pagebank.app.ui.components.QrCodeSheet
 import com.pagebank.app.ui.components.SecuritySettingsSheet
 import com.pagebank.app.ui.components.ShareBookmarkSheet
 import com.pagebank.app.ui.components.StylizedPlatformFallback
@@ -127,6 +128,7 @@ fun PageBankScreen(
     var showHowToUseSheet by remember { mutableStateOf(false) }
     var selectedBookmarkId by remember { mutableStateOf<Long?>(null) }
     var shareTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
+    var qrTargetBookmark by remember { mutableStateOf<BookmarkEntity?>(null) }
 
     LaunchedEffect(showOnboardingOnFirstOpen) {
         if (showOnboardingOnFirstOpen) {
@@ -339,6 +341,7 @@ fun PageBankScreen(
                                             viewModel.markOpened(bookmark)
                                             ShareHelper.openExternalUrl(context, bookmark.url)
                                         },
+                                        onQrClick = { qrTargetBookmark = bookmark },
                                         onThumbnailError = { viewModel.autoRefreshExpiredThumbnail(bookmark.id) }
                                     )
                                 }
@@ -402,6 +405,7 @@ fun PageBankScreen(
             },
             onRefreshPreview = { viewModel.refreshPreview(bookmark.id) },
             onShareClick = { shareTargetBookmark = bookmark },
+            onQrClick = { qrTargetBookmark = bookmark },
             onOpenClick = {
                 viewModel.markOpened(bookmark)
                 ShareHelper.openExternalUrl(context, bookmark.url)
@@ -428,7 +432,19 @@ fun PageBankScreen(
             onCopyMessage = { payload ->
                 shareTargetBookmark = null
                 ShareHelper.copyToClipboard(context, target.title, payload)
+            },
+            onShowQrClick = {
+                shareTargetBookmark = null
+                qrTargetBookmark = target
             }
+        )
+    }
+
+    qrTargetBookmark?.let { target ->
+        QrCodeSheet(
+            bookmark = target,
+            onDismiss = { qrTargetBookmark = null },
+            onCopyLink = { qrTargetBookmark = null }
         )
     }
 

@@ -4,7 +4,7 @@
 
 ## Download & Install (Android 8.0+)
 
-- **Direct APK Download**: [PageBank-v1.1.2-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.1.2-debug.apk)
+- **Direct APK Download**: [PageBank-v1.1.3-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.1.3-debug.apk)
 - **GitHub Download Page**: [View `apk` branch](https://github.com/godfrey-developer/page-bank/tree/apk)
 
 Tap the link on your Android phone, open the downloaded APK, and allow *Install unknown apps* if prompted.
@@ -14,6 +14,7 @@ Tap the link on your Android phone, open the downloaded APK, and allow *Install 
 - **Animated Splash Screen**: Android 12+ system splash screen plus an animated **Pages Bank** launch screen.
 - **How to Use Guide**: Interactive 5-step onboarding walkthrough on first launch, always re-openable via the **?** icon or **Tools → How to Use**.
 - **6-Digit PIN & Fingerprint Lock**: Strictly 6-digit numbers-only PIN protection (salted SHA-256) with native Android biometric/fingerprint unlock (`BiometricPrompt`), numeric keypad, Lock on Resume, and a quick Lock button.
+- **QR Code Sharing**: Convert any saved link into a scannable QR code (`Direct Link` for any phone camera, or `Pages Bank Save` deep link), show it right on screen to scan, or share it as a branded PNG card image via WhatsApp, Telegram, Email, etc.
 - **Dynamic Website Filter Pills**: Always shows **YouTube**, **TikTok**, and **Instagram** counts, and **automatically detects any other website** you save (e.g., Reddit, X, Facebook, GitHub, Android) with live counts grouping subdomains together.
 - **Share-Sheet Capture**: Tap **Share → Pages Bank** directly from YouTube, TikTok, Instagram, or any browser (`ACTION_SEND`). Automatically extracts URLs even from messy share captions.
 - **Rich Link Previews**:

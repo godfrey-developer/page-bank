@@ -403,45 +403,74 @@ fun HowToUseSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (stepIndex > 0) {
-                    OutlinedButton(
-                        onClick = { stepIndex -= 1 },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(0.45f)
-                    ) {
-                        Text("Back")
-                    }
-                }
-                if (stepIndex == guideSteps.lastIndex) {
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenSecurity()
-                        },
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(0.55f)
-                    ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Set PIN")
-                    }
-                }
-                Button(
-                    onClick = {
-                        if (stepIndex < guideSteps.lastIndex) {
-                            stepIndex += 1
-                        } else {
-                            onDismiss()
-                        }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.weight(1f)
+            if (stepIndex == guideSteps.lastIndex) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(if (stepIndex < guideSteps.lastIndex) "Next" else "Get Started")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { stepIndex -= 1 },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Text("Back", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenSecurity()
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                        ) {
+                            Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Set PIN", maxLines = 1)
+                        }
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Text("Get Started", maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (stepIndex > 0) {
+                        OutlinedButton(
+                            onClick = { stepIndex -= 1 },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                        ) {
+                            Text("Back", maxLines = 1)
+                        }
+                    }
+                    Button(
+                        onClick = { stepIndex += 1 },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                    ) {
+                        Text("Next", maxLines = 1)
+                    }
                 }
             }
         }
