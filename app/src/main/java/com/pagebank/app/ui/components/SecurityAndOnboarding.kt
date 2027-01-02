@@ -33,11 +33,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
@@ -239,12 +241,34 @@ private val guideSteps = listOf(
         accent = Color(0xFFFF5A5F)
     ),
     GuideStep(
+        title = "Share & scan QR codes",
+        subtitle = "Turn any link into a scannable barcode or scan one in seconds.",
+        tips = listOf(
+            "Tap the QR icon on any card (or inside Share / Details) to show a code in Direct Link or Pages Bank Save mode.",
+            "Tap Share QR Code Image to send a branded PNG card, or Save to Gallery to keep it in Pictures/Pages Bank.",
+            "Tap the Scan button beside Save Link to scan QR codes live (with flashlight) or pick a QR image from Gallery."
+        ),
+        icon = Icons.Rounded.QrCode2,
+        accent = Color(0xFF1E88E5)
+    ),
+    GuideStep(
+        title = "Scan text links with camera",
+        subtitle = "Capture printed or on-screen URLs without typing.",
+        tips = listOf(
+            "Tap the Scan button and switch to Text Link, or tap the scanner icon inside Save Link.",
+            "Point your camera at a web link on a poster, laptop, TV, or book — OCR works offline automatically.",
+            "Tap Pause to pick when multiple links appear, tap any detected link to save, or use Scan from Gallery for screenshots."
+        ),
+        icon = Icons.Rounded.DocumentScanner,
+        accent = Color(0xFF00897B)
+    ),
+    GuideStep(
         title = "Protect with 6-digit PIN or Fingerprint",
         subtitle = "Keep your saved links private whenever you want.",
         tips = listOf(
             "Tap the Settings/Tools icon in the top bar and open Security & App Lock.",
-            "Set a 6-digit number PIN and turn on Fingerprint Unlock.",
-            "Use the Lock button anytime to instantly lock your Pages Bank."
+            "Set a 6-digit number PIN, turn on Fingerprint Unlock, and pick an Auto-Lock delay (Now, 1m, 5m, or 15m).",
+            "Keep Hide screen in Recents & screenshots ON, and use the Lock button anytime."
         ),
         icon = Icons.Rounded.Security,
         accent = Color(0xFF5D46C4)
@@ -270,6 +294,7 @@ fun HowToUseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 26.dp)
                 .navigationBarsPadding()

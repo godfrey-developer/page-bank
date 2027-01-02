@@ -4,7 +4,7 @@
 
 ## Download & Install (Android 8.0+)
 
-- **Direct APK Download**: [PageBank-v1.2.2-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.2.2-debug.apk)
+- **Direct APK Download**: [PageBank-v1.2.3-debug.apk](https://github.com/godfrey-developer/page-bank/raw/apk/PageBank-v1.2.3-debug.apk)
 - **GitHub Download Page**: [View `apk` branch](https://github.com/godfrey-developer/page-bank/tree/apk)
 
 Tap the link on your Android phone, open the downloaded APK, and allow *Install unknown apps* if prompted.
@@ -12,7 +12,7 @@ Tap the link on your Android phone, open the downloaded APK, and allow *Install 
 ## Features
 
 - **Animated Splash Screen**: Android 12+ system splash screen plus an animated **Pages Bank** launch screen.
-- **How to Use Guide**: Interactive 5-step onboarding walkthrough on first launch, always re-openable via the **?** icon or **Tools → How to Use**.
+- **How to Use Guide**: Interactive 7-step onboarding walkthrough on first launch (including QR code sharing/scanning and camera text-link OCR), always re-openable via the **?** icon or **Tools → How to Use**.
 - **6-Digit PIN & Fingerprint Lock**: Strictly 6-digit numbers-only PIN protection (salted SHA-256) with native Android biometric/fingerprint unlock (`BiometricPrompt`), numeric keypad, **Auto-Lock Delay** (`Now`, `1m`, `5m`, `15m`), **`FLAG_SECURE` Recents/screenshot privacy**, and a quick Lock button.
 - **QR Code Sharing, Scanner & Text Link OCR**:
   - Convert any saved link into a scannable QR code (`Direct Link` for any phone camera, or `Pages Bank Save` deep link).
