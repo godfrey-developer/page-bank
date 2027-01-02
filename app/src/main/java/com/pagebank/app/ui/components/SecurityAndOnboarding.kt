@@ -554,7 +554,7 @@ fun VaultLockScreen(
                     else -> "Enter your 6-digit PIN"
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center
             )
 
@@ -637,13 +637,15 @@ fun VaultLockScreen(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Medium,
                             textAlign = TextAlign.Center
                         )
                     } else {
                         Text(
                             text = "${pin.length} / ${SecurityManager.PIN_LENGTH} digits",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -705,7 +707,7 @@ fun VaultLockScreen(
                             onClick = { appendDigit("0") }
                         )
 
-                        // Right bottom slot: Backspace
+                        // Right bottom slot: Backspace (matches fingerprint button background)
                         Surface(
                             modifier = Modifier
                                 .size(72.dp)
@@ -717,16 +719,16 @@ fun VaultLockScreen(
                                     }
                                 },
                             shape = CircleShape,
-                            color = Color.Transparent
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.Backspace,
                                     contentDescription = "Delete digit",
                                     tint = if (pin.isNotEmpty()) {
-                                        MaterialTheme.colorScheme.onBackground
+                                        MaterialTheme.colorScheme.primary
                                     } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.55f)
                                     },
                                     modifier = Modifier.size(26.dp)
                                 )
@@ -737,29 +739,49 @@ fun VaultLockScreen(
             }
 
             if (biometricEnabled && biometricAvailable) {
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
                 TextButton(
                     onClick = {
                         onClearError()
                         onRequestBiometric()
-                    }
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.textButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
                 ) {
-                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.Fingerprint,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Tap to unlock with Fingerprint")
+                    Text(
+                        text = "Tap to unlock with Fingerprint",
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
                 }
             }
 
             if (isLegacyPassword) {
+                Spacer(modifier = Modifier.height(6.dp))
                 TextButton(
                     onClick = {
                         useLegacyInput = !useLegacyInput
                         pin = ""
                         legacyPassword = ""
                         onClearError()
-                    }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onBackground
+                    )
                 ) {
-                    Text(if (useLegacyInput) "Use 6-digit PIN keypad" else "Use previous password")
+                    Text(
+                        text = if (useLegacyInput) "Use 6-digit PIN keypad" else "Use previous password",
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
